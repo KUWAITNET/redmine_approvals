@@ -32,6 +32,7 @@ test('4. reject needs a reason; the requester sees it and asks again (round 2)',
   await panel.ask();
   await panel.expectWaiting('Omar Haddad', 0, 2); // round 2, the same people
   await expect(panel.root).not.toContainText('Rollback plan missing');
+  await expect(sara.locator('.approval-activity')).toContainText('Rollback plan missing');
   await sara.locator('.approval-refresh').click();
   await expect(sara.locator('#history .journal', { hasText: 'Approval requested from Omar Haddad, Lina Saleh' })).toHaveCount(2);
 });

@@ -38,6 +38,19 @@ class ApprovalDashboardTest < Redmine::IntegrationTest
     assert_select 'td.approval', /Robert Hill/
   end
 
+  def test_activity_excludes_private_notes_and_unrelated_journals
+    Role.find(2).remove_permission!(:view_private_notes)
+    Journal.find(ApprovalActivity.last.journal_id).update_column(:private_notes, true)
+    issue = Issue.find(1)
+    issue.init_journal(User.find(2), 'Unrelated ticket note')
+    issue.save!
+    log_user('dlopper', 'foo')
+    get '/issues/1'
+    assert_select '#approval-panel', 1
+    assert_select '.approval-activity', 0
+    assert_select '#history', /Unrelated ticket note/
+  end
+
   def test_activity_is_live_and_respects_journal_visibility
     log_user('dlopper', 'foo')
     post '/issues/1/approvals/approve', params: { note: 'Checked on staging' }, xhr: true
