@@ -4,7 +4,7 @@ en:
   label_approvals_requested: Requested by me
   label_approvals_pending: Pending
   label_approvals_history: All rounds
-  label_approvals_refresh: Refresh ticket and history
+  label_approvals_refresh: Refresh ticket and notes
   project_module_approvals: Approvals
   permission_view_approvals: View approvals
   permission_request_approvals: Request approvals

@@ -409,7 +409,7 @@ class ApprovalStartTest < Redmine::IntegrationTest
     assert_select '#approval-panel', 0
     # The only one allowed is the "My approvals (n)" count in the top bar, the same on every page.
     assert_equal 1, queries.grep(/approval_rounds/).size
-    assert_match(/\ASELECT COUNT\(\*\) FROM .issues./, queries.grep(/approval_rounds/).first)
+    assert_match(/\ASELECT COUNT\(\*\) FROM .approval_rounds./, queries.grep(/approval_rounds/).first)
   end
 
   def test_panel_not_shown_without_module

@@ -22,7 +22,7 @@ jobs:
       matrix:
         redmine: ['6.1', '7.0']
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - run: bin/test ${{ matrix.redmine }}
 
   e2e:
@@ -34,9 +34,15 @@ jobs:
       matrix:
         redmine: ['6.1', '7.0']
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - run: bin/e2e ${{ matrix.redmine }}
-      - uses: actions/upload-artifact@v4
+      - name: Check standalone approval workflow
+        run: bin/e2e ${{ matrix.redmine }} GREP='16\. dashboard'
+        env:
+          STANDARD: '1'
+          APPROVALS_ISSUE_FORM: '0'
+          APPROVALS_ISSUE_QUERY: '0'
+      - uses: actions/upload-artifact@v6
         if: failure()
         with:
           name: playwright-report-${{ matrix.redmine }}

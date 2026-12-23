@@ -28,14 +28,15 @@ module Approvals
     end
 
     def rounds(tab)
-      scope = ApprovalRound.where(issue_id: @issues.select(:id))
+      issues = tab == 'waiting' ? @issues.open : @issues
+      scope = ApprovalRound.where(issue_id: issues.select(:id))
       return scope if tab == 'history'
 
       scope = scope.where('approval_rounds.number = (SELECT MAX(r.number) FROM approval_rounds r
                                                     WHERE r.issue_id = approval_rounds.issue_id)')
       case tab
       when 'waiting'
-        scope.where(state: 'pending', issue_id: @issues.open.select(:id)).where(<<~SQL, @user.id)
+        scope.where(state: 'pending').where(<<~SQL, @user.id)
           EXISTS (SELECT 1 FROM approval_approvers a
                   WHERE a.round_id = approval_rounds.id AND a.state = 'pending' AND a.user_id = ?
                   AND (approval_rounds.mode = 'parallel' OR a.id = (

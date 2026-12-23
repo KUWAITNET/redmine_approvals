@@ -118,7 +118,12 @@ if { bin/rails db:create db:migrate && bin/rails redmine:plugins:migrate; } >/tm
      abort "unexpected extension" if Issue.method_defined?(:approval_switch) || IssueQuery.method_defined?(:sql_for_approval_waiting_on_field)
      abort "job not loaded" unless defined?(ApprovalsMattermostJob)
      puts :boot_ok'; then
-  :
+  # Removal and reinstallation must leave both the host and the approval schema usable.
+  mv plugins/approvals /tmp/approvals
+  bin/rails runner 'abort "plugin still active" if Issue.reflect_on_association(:approval_rounds); puts :removed_ok'
+  mv /tmp/approvals plugins/approvals
+  bin/rails redmine:plugins:migrate NAME=approvals
+  bin/rails runner 'ApprovalRound.count; abort unless Issue.validators.grep(Approvals::StatusPolicy).one?; puts :reinstalled_ok'
 else
   echo "production boot FAILED; setup log:"
   cat /tmp/boot-setup.log

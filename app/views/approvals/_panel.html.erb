@@ -19,7 +19,7 @@
     <% end %>
   <div id="approval-panel" class="approval-panel approval-state-<%= state || 'none' %>" data-issue-id="<%= issue.id %>"<% if unasked && !error %> hidden<% end %>>
     <% if local_assigns[:updated] %>
-      <%= link_to l(:label_approvals_refresh), issue_path(issue), class: 'approval-refresh' %>
+      <%= link_to l(:label_approvals_refresh), issue_path(issue, tab: 'notes'), class: 'approval-refresh' %>
     <% end %>
     <% if error %><div class="approval-error" role="alert"><%= error %></div><% end %>
     <div class="approval-head">

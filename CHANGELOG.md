@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.0.0 — KUWAITNET
+
+- Move configuration and approval lists to plugin-owned pages.
+- Keep ticket history rendering in Redmine and scope inline updates to the approval widget.
+- Add JSON actions. Make native form fields and issue query integration independently opt-in.
+- Retain the 1.0 schema, roles, project configuration and round semantics.
+
 ## 1.0.0 (2026-12-01)
 
 First public release. Used in production at Ottu before release.

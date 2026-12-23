@@ -1,10 +1,10 @@
 # Approvals for Redmine
 
-[![CI](https://github.com/ottuco/redmine_approvals/actions/workflows/ci.yml/badge.svg)](https://github.com/ottuco/redmine_approvals/actions/workflows/ci.yml)
+[![CI](https://github.com/KUWAITNET/redmine_approvals/actions/workflows/ci.yml/badge.svg)](https://github.com/KUWAITNET/redmine_approvals/actions/workflows/ci.yml)
 
-A Redmine plugin for multi-person ticket approvals: approve or reject in one or two clicks on the ticket page, every decision in the ticket history, status locks until the approval is complete, and notices by email and (optionally) Mattermost direct message. Redmine 6.1 or newer (tested on 6.1 and 7.0). MIT licensed. Made by [Ottu](https://ottu.com) for its own Redmine and shared as is.
+KUWAITNET maintains this independent MIT-licensed edition of [Redmine Approvals](https://github.com/ottuco/redmine_approvals/tree/3e888d1476db48a9a8fa09f710691f05881626ec). It uses the original plugin ID and schema. Install only one edition at a time.
 
-Contents: What it does, Rules, Permissions, Notifications, **Install**, **Set up**, Upgrade, Uninstall, Development.
+[Install](#install) · [Set up](#set-up) · [Upgrade](#upgrade) · [Uninstall](#uninstall)
 
 ## What it does
 
@@ -16,17 +16,17 @@ It adds to the existing trackers and workflows; it changes none of them. Project
 
 **Module per project.** "Approvals" is a project module. Subprojects use the settings of the nearest ancestor that has settings, unless they have their own.
 
-**Project settings** (Project settings, tab "Approvals"; needs `manage_approvals`). They apply to every tracker in the project.
+**Project settings** (project menu → Approval settings; needs `manage_approvals`). They apply to every tracker in the project.
 
 | Setting | Meaning |
 |---|---|
-| Switch on by default | "Needs approval" starts on for new tickets |
-| Default approvers | Pre-filled on the switch, editable per ticket |
+| Switch on by default (optional form extension) | "Needs approval" starts on for new tickets |
+| Default approvers | Pre-filled in the picker, editable per ticket |
 | Locked statuses | Statuses a ticket cannot move into while its approval is not approved |
 | On full approval, move to | Optional status set by the final approval (only if the workflow lets the approving user make that move; otherwise skipped and noted on the ticket) |
 | Approval order | "One at a time (in list order)" (default) or "All at once (everyone is asked together)". A round copies it when it starts, so changing it does not change a running round |
 
-**Switch per ticket.** The new-ticket form shows "Needs approval" and an approvers picker. Existing tickets with no approval yet show no box: a plain "Ask for approval" link in the ticket's top action row (before "...") opens it, for people who may ask. Once a ticket has an approval in any state, the box shows under the ticket details as before (with "Ask again" or "Ask for approval" after a rejection or a cancel). The ticket's edit form has the switch too; it also sends which round it was drawn from, and when the round has changed since (someone used the panel meanwhile) the form's switch is ignored, so a stale form cannot cancel or start a round. The REST API sends no such marker and always acts. Locks and the status move apply only to tickets with an active round.
+**Request approval.** Save the ticket, choose **Ask for approval** under its details, confirm or adjust the default approvers, then submit. Decisions update the panel immediately. Choose **Refresh ticket and notes** to see Redmine's latest notes, status and assignee. Save any open edits before refreshing.
 
 **Rounds and approvers.**
 - A request is a *round* (`pending`, `approved`, `rejected`, `cancelled`). Each approver is a row (`pending`, `approved`, `rejected`, `replaced`).
@@ -42,22 +42,48 @@ It adds to the existing trackers and workflows; it changes none of them. Project
 - Order: the approver picker's tags can be dragged (or moved with the left/right arrow keys) before a round starts; the list order is the asking order one at a time.
 - Change order (one at a time, at least two people still waiting): the requester, any approver of the round (not replaced) or someone with `manage_approvals` drags the people still waiting into a new order and saves. People who already approved stay first. If the first person waiting changes, they are notified; "Order changed: A → B" goes into the history. Refused if the people waiting changed since the box was drawn. All at once has no order to change.
 - Remove approver (the x on the chip of a person still waiting): the requester or someone with `manage_approvals` takes one person out of a waiting round, without cancelling it. Their row becomes `replaced` with nobody in its place, so they leave the count and their "My approvals" list; they can be added again. The last person waiting cannot be removed (that would approve the round by itself): cancel instead. If they are waited on at that moment they are told; one at a time, the person whose turn it becomes is asked.
-- Cancel (switch off): cancels the active round. Only the requester or someone with `manage_approvals`. Whoever is waited on at that moment is told.
+- Cancel: cancels the active round. Only the requester or someone with `manage_approvals`. Whoever is waited on at that moment is told.
 - The assignee is never changed, except by the optional "Assign to" on the final approval.
 
 **Locks.** A ticket whose latest round is `pending` or `rejected` cannot change into a locked status. This is an Issue validation, so it covers the ticket page, bulk edit, the Agile board, context menus and the REST API. Message: "Needs approval first: waiting on <name>" (all at once: every pending name, separated by commas). A ticket already in a locked status when a round starts stays there. Switching approval on in the same save that moves the ticket into a locked status is refused too, for new tickets as well. Known gap: Redmine core's "close duplicates" (closing a ticket closes its duplicates) uses `update_attribute`, which skips validations, so a duplicate can be moved into a locked status without approval.
 
 **Ticket history.** Each action adds a journal note ("Approval requested from ...", "Approved by ... as requester (1 of 3)", "Approved by ... (2 of 3)", "Added ... as approver", "Order changed: ... → ...", "Rejected by ...: reason", "Swapped ... to ...", "Removed ... as approver", "Approval cancelled"). Redmine's normal "issue updated" mail (watchers, assignee) goes out for the outcomes (rejected, cancelled, final approval) and not for the steps our own targeted mails already cover ("Approval requested", intermediate "Approved by", "Swapped", "Removed"), so creating a ticket with the switch on sends no extra "updated" mail.
 
-**Issue list.** Filter "Waiting for approval from" (value "me" works), column "Approval" ("Waiting on Omar, Lina · 1/3"), a My page block "Waiting for my approval", and a "My approvals (n)" link in the top bar, after My page, that opens the issue list with the same filters (open tickets waiting on me in active projects; no count when there are none). The link shows to logged-in users with `view_approvals` in any project; the count is one query per page. The filter matches any pending row of the user when the latest round is all at once, and the first pending row when it is one at a time.
+**Dashboard.** My approvals opens `/approvals` with open tickets waiting for you in active projects. The menu count and My page block use the same query. The project menu opens `/projects/:project_id/approvals` with all pending requests for that project. Search by subject or choose a tab to see your requests, a specific state or all historical rounds. Only visible tickets in projects with approval access are included.
+
+## Integrations
+
+The standard install uses Redmine view hooks, plugin menus and permissions. It registers one Issue validator for configured status locks and one dependent association to clean up rounds on ticket deletion. It leaves issue forms, issue queries, project settings helpers and core templates alone. No core migration, workflow edit or additional gem is needed.
+
+Optional compatibility features are independent. Set the desired environment variables on every Redmine process and restart. Both default to off.
+
+| Variable | Effect |
+|---|---|
+| `APPROVALS_ISSUE_FORM=1` | Adds the Needs approval switch to new and edit forms, restores the project default switch and accepts `approval_requested` and `approval_approver_ids` in issue API writes. A stale browser edit cannot cancel a newer round. |
+| `APPROVALS_ISSUE_QUERY=1` | Extends IssueQuery with the Approval column and Waiting for approval from filter, including saved queries and exports. |
+
+**Approval API.** Enable Redmine REST access. Authenticate as the acting user with the normal Redmine API key header. Send JSON by POST to the following paths. The same issue visibility, project permissions and round rules apply as in the panel.
+
+| Path under `/issues/:id/approvals` | Body |
+|---|---|
+| `.json` | `{"approver_ids":[3,4]}` |
+| `/approve.json` | Optional `note`, `next_id`, `assign_to_id` |
+| `/reject.json` | Required `reason` |
+| `/ask_again.json` | `approver_ids` |
+| `/add.json`, `/remove.json` | `person_id` |
+| `/swap.json` | `old_id`, `new_id` |
+| `/reorder.json` | `order` array of pending user IDs |
+| `/cancel.json` | `{}` |
+
+Success returns an `approval` object with ID, issue ID, round number, state and mode. Invalid actions return 422 and stale updates can return 409.
 
 ## Permissions (module "Approvals")
 
 | Permission | Allows |
 |---|---|
-| `view_approvals` | See the panel, the filter, the column, the My page block and the "My approvals" top-bar link |
-| `request_approvals` | Turn the switch on, ask again, cancel own round, remove an approver from own round |
-| `manage_approvals` | Project approval settings (opens the project settings page on its own, no `edit_project` needed); cancel any round, remove an approver from any round |
+| `view_approvals` | See the panel, the dashboard, any enabled list extensions, the My page block and the "My approvals" top-bar link |
+| `request_approvals` | Request approval, ask again, cancel own round, remove an approver from own round |
+| `manage_approvals` | Approval settings without `edit_project`; cancel any round, remove an approver from any round |
 
 Approve and Reject need no permission: only the approver themself can approve or reject their own row. Swap and Add approver are allowed for the requester and the round's approvers; Change order also for `manage_approvals`. Remove approver follows Cancel, not Swap: an approver cannot remove another, since that lowers the number of approvals needed.
 
@@ -101,15 +127,16 @@ Needs Redmine 6.1 or newer. No extra gems.
 1. Put the plugin in `plugins/approvals` in the Redmine directory (the folder name must be `approvals`), owned by the user Redmine runs as:
 
        cd /path/to/redmine/plugins
-       git clone --branch v1.0.0 https://github.com/ottuco/redmine_approvals.git approvals
+       git clone https://github.com/KUWAITNET/redmine_approvals.git approvals
 
-   or download the release zip from the [Releases](https://github.com/ottuco/redmine_approvals/releases) page and unpack it as `plugins/approvals`.
+   For a reproducible installation, check out a tested commit before restarting.
+
 2. Create the tables (as that user, in the Redmine directory):
 
        RAILS_ENV=production bundle exec rake redmine:plugins:migrate NAME=approvals
 
 3. Restart Redmine. The plugin's assets are built at the first start, which takes a few seconds longer.
-4. Check Administration > Plugins lists "Approvals 1.0.0".
+4. Check Administration > Plugins lists "Approvals 2.0.0".
 
 Nothing changes for users until the module is enabled on a project.
 
@@ -127,23 +154,24 @@ Nothing changes for users until the module is enabled on a project.
    3. Administration > Plugins > Approvals > Configure: set "Mattermost address" (the same address as in the file) and "Token file" (the path above). No restart needed.
    4. Make sure every Redmine user has the same email in Mattermost.
 3. **Roles.** Administration > Roles and permissions, section "Approvals": give `view_approvals` wherever "View issues" is on, `request_approvals` to people who raise tickets, `manage_approvals` to project managers (see Permissions). Roles get none of these automatically.
-4. **Projects.** Per project: Settings > Modules, tick "Approvals"; then the "Approvals" tab: default approvers, locked statuses, optional status on full approval, approval order (see Rules). Subprojects use the nearest ancestor's settings unless they have their own.
-5. **Try it.** On a ticket, "Ask for approval" (top action row), pick yourself and one colleague; check the colleague gets the email and DM, approves, and the ticket history shows both steps. If no DM arrives, look for `approvals: mattermost` in `log/production.log`.
+4. **Projects.** Per project: Settings > Modules, tick "Approvals"; then open **Approval settings** in the project menu: default approvers, locked statuses, optional status on full approval, approval order (see Rules). Subprojects use the nearest ancestor's settings unless they have their own.
+5. **Try it.** On a ticket, "Ask for approval" (under the ticket details), pick yourself and one colleague; check the colleague gets the email and DM, approves, and the ticket history shows both steps. If no DM arrives, look for `approvals: mattermost` in `log/production.log`.
 
 ## Upgrade
 
-Move the old folder outside `plugins/` (a leftover folder there would be loaded too), put the new release in `plugins/approvals` (`git fetch --tags && git checkout v<new>` works too), run the migrate command from Install, restart. What changed: `CHANGELOG.md`.
+Back up the database and plugin folder. Stop Redmine and move the old folder outside `plugins/`. Install the KUWAITNET copy at `plugins/approvals`, run the plugin migration command and restart. Version 2 uses the existing three tables. Do **not** roll back the old migration during replacement.
+
+Before upgrading from 1.0, check saved queries, API clients and project defaults. Enable the corresponding compatibility features if you rely on the original issue fields, automatic form defaults or list filters. Verify a pending request, a blocked transition and a completed round on staging. To roll back, restore the previous plugin directory and restart.
 
 ## Uninstall
 
-1. Disable the "Approvals" module on every project. The panel and the locks go away at once; data stays.
-2. Drop the tables (every round and project setting is lost): the migrate command from Install with `VERSION=0`.
-3. Delete the settings row: `RAILS_ENV=production bundle exec rails runner "Setting.where(name: 'plugin_approvals').delete_all"`, and the token file.
-4. Remove `plugins/approvals` and restart straight away (the running app still has the plugin loaded and its tables are gone).
+Disable the module on each project to remove the panel and locks. To retain data, stop Redmine, move the plugin directory outside `plugins/` and restart. Existing journal notes remain.
+
+For permanent removal only, back up first. While the plugin is still installed and the web processes are stopped, run `RAILS_ENV=production bundle exec rake redmine:plugins:migrate NAME=approvals VERSION=0`. This drops all rounds and project settings. Remove the plugin configuration and dedicated token file if present, move the plugin folder out and restart.
 
 ## Development
 
-Everything runs in Docker; nothing is installed on the host. The scripts download a stock Redmine release (checksum-verified), add this plugin and use SQLite.
+The scripts prefer Kiri on macOS and use Docker in CI. The scripts download a stock Redmine release (checksum-verified), add this plugin and use SQLite.
 
     bin/test 6.1        # Redmine 6.1 (default)
     bin/test 7.0        # Redmine 7.0
@@ -151,7 +179,7 @@ Everything runs in Docker; nothing is installed on the host. The scripts downloa
     bin/test 6.1 SERVER=1   # serve Redmine's fixtures with the plugin on http://localhost:3000 (admin / admin)
     bin/test 6.1 SERVER=1 SEED=e2e   # the same plus the demo data below: sign in as sara, omar, lina... to try it by hand
 
-251 integration tests through the real routes; the only fake is the Mattermost HTTP endpoint. A full run (no `TEST=`) ends with a production boot check: the app must boot with `RAILS_ENV=production` (eager load), the patches must be in and the job must load (`BOOT=1` runs just that check).
+The full suite runs with both compatibility features enabled, then exercises the dashboard, permissions and API in standard mode. Production boot checks require the validator and verify that neither optional extension is active. For a standard demo, prefix the server command with `APPROVALS_ISSUE_FORM=0 APPROVALS_ISSUE_QUERY=0`.
 
 ### End-to-end tests
 
@@ -161,7 +189,7 @@ Playwright tests of the real screens, one spec per journey; they create their ow
     bin/e2e 7.0
     bin/e2e 6.1 GREP='3\.' REPEAT=3
 
-`bin/e2e` serves the app with the demo data (`test/e2e_seed.rb`, loaded by `bin/test SERVER=1 SEED=e2e`) on a Docker network, runs `e2e/tests/*.spec.ts` in the Playwright image and exits with its exit code. Report: `e2e/playwright-report/index.html`; traces and screenshots of failures in `e2e/test-results`. `KEEP=1` leaves the seeded app running at http://127.0.0.1:3002 (stop it with `docker rm -f redmine-approvals-e2e-keep`).
+`bin/e2e` serves the app with the demo data (`test/e2e_seed.rb`, loaded by `bin/test SERVER=1 SEED=e2e`) on a Docker network, runs `e2e/tests/*.spec.ts` in the Playwright image and exits with its exit code. Report: `e2e/playwright-report/index.html`; traces and screenshots of failures in `e2e/test-results`. `KEEP=1` leaves the seeded app running at http://127.0.0.1:3002 (stop it with `kiri rm -f redmine-approvals-e2e-keep`).
 
 The seed refuses to run unless it is in development on SQLite with `E2E_SEED=1` (set only by `bin/test SEED=e2e`), so it cannot touch a real database. Demo data (fictional): project "Payments Demo" (Approvals on, one at a time, default approvers Omar and Lina, locked Deploy and Closed), project "Engineering Demo" (same, all at once), project "Internal Tools" (module off). Everyone signs in with the test password `demo-pass-123`:
 

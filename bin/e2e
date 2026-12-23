@@ -9,7 +9,7 @@
 #   APP_ONLY=1  start the seeded app, wait until it is ready and stop (no tests); use with KEEP=1
 #   KEEP=1   leave the seeded app running afterwards and publish it on http://127.0.0.1:3002, for a human or the
 #            demo (users sara, omar, lina, karim, nadia; password in README.md).
-#            Stop it with: "${ENGINE}" rm -f redmine-approvals-e2e-keep
+#            Stop it with: kiri rm -f redmine-approvals-e2e-keep
 #
 # How: bin/test (SERVER=1 SEED=e2e) serves the app with the demo data on a Docker network; this
 # script waits for /login, then runs Playwright (image mcr.microsoft.com/playwright, same version as
@@ -91,7 +91,7 @@ grep -h "e2e seed ok" "${LOG}" || true
 APP_UP=$(date +%s)
 if [ -n "${APP_ONLY}" ]; then
   echo "=== app ready after $((APP_UP - START))s (APP_ONLY: no tests) ==="
-  [ -n "${KEEP}" ] && echo "=== demo app kept: http://127.0.0.1:3002 (stop: "${ENGINE}" rm -f ${NAME}) ==="
+  [ -n "${KEEP}" ] && echo "=== demo app kept: http://127.0.0.1:3002 (stop: ${ENGINE} rm -f ${NAME}) ==="
   exit 0
 fi
 echo "=== app ready after $((APP_UP - START))s; running Playwright ${PWV} ==="
@@ -102,7 +102,7 @@ PW_ARGS=()
 
 set +e
 "${ENGINE}" run --rm --ipc=host --network "${NET}" \
-  -e "BASE_URL=http://${NAME}:3000" -e "HOST_UID=$(id -u)" -e "HOST_GID=$(id -g)" \
+  -e "STANDARD=${STANDARD:-0}" -e "BASE_URL=http://${NAME}:3000" -e "HOST_UID=$(id -u)" -e "HOST_GID=$(id -g)" \
   -v "${REPO}/e2e:/work" -v redmine-approvals-e2e-modules:/work/node_modules -v redmine-approvals-e2e-npm:/root/.npm \
   -w /work "mcr.microsoft.com/playwright:v${PWV}-noble" \
   bash -c 'npm ci --no-audit --no-fund --loglevel=error && npx playwright test "$@"; s=$?; chown -R "${HOST_UID}:${HOST_GID}" playwright-report test-results 2>/dev/null; exit $s' _ \
@@ -113,6 +113,6 @@ set -e
 END=$(date +%s)
 echo "=== Playwright exit ${status}; app start $((APP_UP - START))s, tests $((END - APP_UP))s; report: e2e/playwright-report/index.html ==="
 if [ -n "${KEEP}" ]; then
-  echo "=== demo app kept: http://127.0.0.1:3002 (stop: "${ENGINE}" rm -f ${NAME}) ==="
+  echo "=== demo app kept: http://127.0.0.1:3002 (stop: ${ENGINE} rm -f ${NAME}) ==="
 fi
 exit "${status}"

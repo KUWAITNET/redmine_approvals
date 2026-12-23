@@ -5,13 +5,13 @@ A Redmine plugin (id `approvals`, folder `plugins/approvals`) for multi-person t
 ## Layout
 
 - `init.rb`: registration, version, permissions, settings defaults, patches.
-- `lib/approvals/`: the logic (`flow.rb` rounds and actions, `notifier.rb` email and DMs, `mattermost.rb`, patches of `Issue`, `IssueQuery`, `ProjectsHelper`).
+- `lib/approvals/`: the logic (`flow.rb` rounds and actions, `notifier.rb` email and DMs, `mattermost.rb`, status validator, dashboard query, optional issue form and query integrations).
 - `app/`: controllers, models (`ApprovalRound`, `ApprovalApprover`, `ApprovalProjectSetting`), views, the DM job. `db/migrate/`: schema.
 - `test/integration/`: the tests. `test/e2e_seed.rb` and `e2e/`: Playwright end-to-end tests with fictional demo data.
 
 ## Commands
 
-All in Docker against a stock Redmine release; nothing is installed on the host.
+Use Kiri locally and Docker in CI against a stock Redmine release; nothing is installed on the host.
 
 - `bin/test 6.1` and `bin/test 7.0`: integration tests plus a production boot check. `TEST=integration/<file>.rb` runs one file.
 - `bin/e2e 6.1` (and `7.0`): browser tests. `KEEP=1` leaves the demo app on http://127.0.0.1:3002.

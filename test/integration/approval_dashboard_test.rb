@@ -17,6 +17,27 @@ class ApprovalDashboardTest < Redmine::IntegrationTest
     Approvals::Flow.new(Issue.find(1), User.find(2)).start([3])
   end
 
+  def test_switch_and_filter_are_independent_of_the_panel
+    log_user('jsmith', 'jsmith')
+    get '/issues/1'
+    assert_select '#approval-panel', 1
+    assert_select '#approval-switch', Approvals::FORM ? 1 : 0
+    assert_equal Approvals::QUERY, IssueQuery.method_defined?(:sql_for_approval_waiting_on_field)
+    assert_equal Approvals::FORM, Issue.method_defined?(:approval_switch)
+  end
+
+  def test_sequential_and_parallel_inbox
+    Member.create!(project_id: 1, user_id: 4, role_ids: [2])
+    round = ApprovalRound.latest_for(Issue.find(1))
+    round.approvers.create!(user_id: 4, position: 2)
+    log_user('rhill', 'foo')
+    get '/approvals'
+    assert_select 'td.approval', count: 0
+    round.update!(mode: 'parallel')
+    get '/approvals'
+    assert_select 'td.approval', /Robert Hill/
+  end
+
   def test_project_list_search_and_history
     log_user('jsmith', 'jsmith')
     get '/projects/ecookbook/approvals'
