@@ -45,7 +45,7 @@ It adds to the existing trackers and workflows; it changes none of them. Project
 - Cancel: cancels the active round. Only the requester or someone with `manage_approvals`. Whoever is waited on at that moment is told.
 - The assignee is never changed, except by the optional "Assign to" on the final approval.
 
-**Locks.** A ticket whose latest round is `pending` or `rejected` cannot change into a locked status. This is an Issue validation, so it covers the ticket page, bulk edit, the Agile board, context menus and the REST API. Message: "Needs approval first: waiting on <name>" (all at once: every pending name, separated by commas). A ticket already in a locked status when a round starts stays there. Switching approval on in the same save that moves the ticket into a locked status is refused too, for new tickets as well. Known gap: Redmine core's "close duplicates" (closing a ticket closes its duplicates) uses `update_attribute`, which skips validations, so a duplicate can be moved into a locked status without approval.
+**Locks.** A ticket whose latest round is `pending` or `rejected` cannot change into a locked status. This is an Issue validation, so it covers the ticket page, bulk edit, the Agile board, context menus and the REST API. Message: "Needs approval first: waiting on <name>" (all at once: every pending name, separated by commas). A ticket already in a locked status when a round starts stays there. Switching approval on in the same save that moves the ticket into a locked status is refused too, for new tickets as well. The same policy runs before saving because Redmine uses `update_attribute` to close duplicates. The original issue can close while a protected duplicate stays open. Writes that skip both validation and callbacks (`update_columns`, `update_all` or direct SQL) remain outside this protection.
 
 **Ticket history.** Each action adds a journal note ("Approval requested from ...", "Approved by ... as requester (1 of 3)", "Approved by ... (2 of 3)", "Added ... as approver", "Order changed: ... → ...", "Rejected by ...: reason", "Swapped ... to ...", "Removed ... as approver", "Approval cancelled"). Redmine's normal "issue updated" mail (watchers, assignee) goes out for the outcomes (rejected, cancelled, final approval) and not for the steps our own targeted mails already cover ("Approval requested", intermediate "Approved by", "Swapped", "Removed"), so creating a ticket with the switch on sends no extra "updated" mail.
 
@@ -53,7 +53,7 @@ It adds to the existing trackers and workflows; it changes none of them. Project
 
 ## Integrations
 
-The standard install uses Redmine view hooks, plugin menus and permissions. It registers one Issue validator for configured status locks and one dependent association to clean up rounds on ticket deletion. It leaves issue forms, issue queries, project settings helpers and core templates alone. No core migration, workflow edit or additional gem is needed.
+The standard install uses Redmine view hooks, plugin menus and permissions. It registers a single adapter for Issue validation and a pre-save check, plus a dependent association to clean up rounds on ticket deletion. It leaves issue forms, issue queries, project settings helpers and core templates alone. No core migration, workflow edit or additional gem is needed.
 
 Optional compatibility features are independent. Set the desired environment variables on every Redmine process and restart. Both default to off.
 
@@ -136,7 +136,7 @@ Needs Redmine 6.1 or newer. No extra gems.
        RAILS_ENV=production bundle exec rake redmine:plugins:migrate NAME=approvals
 
 3. Restart Redmine. The plugin's assets are built at the first start, which takes a few seconds longer.
-4. Check Administration > Plugins lists "Approvals 2.0.0".
+4. Check Administration > Plugins lists "Approvals 2.0.1".
 
 Nothing changes for users until the module is enabled on a project.
 

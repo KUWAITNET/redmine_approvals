@@ -102,7 +102,7 @@ status=0
 if [ -z "${BOOT}" ]; then
   bin/rails redmine:plugins:test NAME=approvals || status=$?
   APPROVALS_ISSUE_FORM=0 APPROVALS_ISSUE_QUERY=0 bin/rails test \
-    plugins/approvals/test/integration/approval_{dashboard,top_menu}_test.rb || status=$?
+    plugins/approvals/test/integration/approval_{dashboard,top_menu,status_guard}_test.rb || status=$?
 fi
 
 # Production boot check: production eager-loads every class (plugin lib/ and app/ included) before
@@ -114,7 +114,7 @@ export RAILS_ENV=production SECRET_KEY_BASE=dummy APPROVALS_ISSUE_FORM=0 APPROVA
 rm -f db/schema.rb
 if { bin/rails db:create db:migrate && bin/rails redmine:plugins:migrate; } >/tmp/boot-setup.log 2>&1 &&
    bin/rails runner '
-     abort "missing approval validation" unless Issue.validators.grep(Approvals::StatusPolicy).one?
+     abort "missing approval validation" unless Issue.validators.grep(Approvals::Integrations::IssueValidator).one?
      abort "unexpected extension" if Issue.method_defined?(:approval_switch) || IssueQuery.method_defined?(:sql_for_approval_waiting_on_field)
      abort "job not loaded" unless defined?(ApprovalsMattermostJob)
      puts :boot_ok'; then
@@ -123,7 +123,7 @@ if { bin/rails db:create db:migrate && bin/rails redmine:plugins:migrate; } >/tm
   bin/rails runner 'abort "plugin still active" if Issue.reflect_on_association(:approval_rounds); puts :removed_ok'
   mv /tmp/approvals plugins/approvals
   bin/rails redmine:plugins:migrate NAME=approvals
-  bin/rails runner 'ApprovalRound.count; abort unless Issue.validators.grep(Approvals::StatusPolicy).one?; puts :reinstalled_ok'
+  bin/rails runner 'ApprovalRound.count; abort unless Issue.validators.grep(Approvals::Integrations::IssueValidator).one?; puts :reinstalled_ok'
 else
   echo "production boot FAILED; setup log:"
   cat /tmp/boot-setup.log

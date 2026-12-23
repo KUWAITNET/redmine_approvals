@@ -13,6 +13,16 @@ module Approvals
       base.after_commit :approvals_apply_switch, on: %i[create update]
     end
 
+    # Requesters approve their own row immediately, so only other users block this save.
+    def self.proposed_approvers(issue, round)
+      return unless issue.approval_switch == '1'
+
+      flow = Flow.new(issue, User.current)
+      return unless flow.can_ask?(round)
+
+      flow.pick(issue.approval_approver_ids).reject { |user| user.id == User.current.id }
+    end
+
     attr_accessor :approval_requested, :approval_approver_ids
 
     # Sent back by the edit form (Flow.seen of the round it was drawn from). When the round has

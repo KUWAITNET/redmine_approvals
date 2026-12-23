@@ -6,7 +6,7 @@ Redmine::Plugin.register :approvals do
   url 'https://github.com/KUWAITNET/redmine_approvals'
   author_url 'https://kuwaitnet.com'
   description 'Ticket approvals: inline approve/reject, status locks, notifications.'
-  version '2.0.0'
+  version '2.0.1'
   requires_redmine version_or_higher: '6.1.0'
   settings default: { 'mattermost_url' => '', 'mattermost_token_file' => '' }, partial: 'settings/approvals'
 
@@ -23,7 +23,8 @@ module Approvals
 end
 
 require_relative 'lib/approvals/journal_writer'
-require_relative 'lib/approvals/status_policy'
+require_relative 'lib/approvals/policies/status_policy'
+require_relative 'lib/approvals/integrations/issue_validator'
 require_relative 'lib/approvals/mattermost'
 require_relative 'lib/approvals/notifier'
 require_relative 'lib/approvals/flow'
@@ -48,7 +49,11 @@ Rails.application.config.after_initialize do
   unless Issue.reflect_on_association(:approval_rounds)
     Issue.has_many :approval_rounds, dependent: :destroy
   end
-  Issue.validates_with Approvals::StatusPolicy unless Issue.validators.any? { |v| v.is_a?(Approvals::StatusPolicy) }
+  validator = Approvals::Integrations::IssueValidator
+  unless Issue.validators.grep(validator).any?
+    Issue.validates_with validator
+    Issue.before_save Issue.validators.grep(validator).first, prepend: true
+  end
   Issue.include Approvals::IssueForm if Approvals::FORM && !(Issue < Approvals::IssueForm)
   if Approvals::QUERY
     Issue.include Approvals::IssueQueryPatch::Column unless Issue < Approvals::IssueQueryPatch::Column

@@ -12,7 +12,11 @@ class ApprovalRound < ApplicationRecord
   validates :mode, inclusion: { in: ApprovalProjectSetting::MODES }
 
   def self.latest_for(issue)
-    where(issue_id: issue.id).order(number: :desc).first if issue.persisted?
+    latest_for_id(issue.id) if issue.persisted?
+  end
+
+  def self.latest_for_id(issue_id)
+    where(issue_id: issue_id).order(number: :desc).first if issue_id
   end
 
   # The project's approval order when the round started (never changes afterwards).

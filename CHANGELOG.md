@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.0.1 — KUWAITNET
+
+- Separate status decisions from the Rails validator and optional form input.
+- Enforce approval locks when automatic duplicate closure skips validation.
+
 ## 2.0.0 — KUWAITNET
 
 - Move configuration and approval lists to plugin-owned pages.
