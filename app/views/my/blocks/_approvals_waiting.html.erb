@@ -1,6 +1,8 @@
 <% if Approvals::MyApprovals.visible? %>
   <h3><%= link_to l('my.blocks.approvals_waiting'), approvals_path %></h3>
-  <%= render partial: 'approval_dashboard/list', locals: { rounds: Approvals::MyApprovals.new.list('waiting').limit(10) } %>
+  <% layout = ApprovalView.mine.find_by(preferred: true)&.options || {} %>
+  <% rounds = Approvals::MyApprovals.new.list('waiting', layout['sort']).limit(10) %>
+  <%= render partial: 'approval_dashboard/list', locals: { rounds: rounds, columns: layout['columns'] || ApprovalView::DEFAULT_COLUMNS } %>
 <% else %>
   <h3><%= l('my.blocks.approvals_waiting') %></h3>
   <p class="nodata"><%= l(:label_no_data) %></p>

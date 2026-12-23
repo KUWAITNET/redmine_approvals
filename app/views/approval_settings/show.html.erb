@@ -9,12 +9,10 @@
 <% end %>
 <%= form_tag project_approval_settings_path(@project), method: :patch, id: 'approval_settings_form' do %>
   <div class="box tabular">
-    <% if Approvals::FORM %>
     <p>
       <label for="default_on"><%= l(:label_approvals_default_on) %></label>
       <%= check_box_tag 'default_on', '1', setting.default_on %>
     </p>
-    <% end %>
     <p>
       <label><%= l(:label_approvals_default_approvers) %></label>
       <%= render partial: 'approvals/picker',

@@ -12,7 +12,7 @@ class ApprovalSettingsController < ApplicationController
       locked_status_ids: Array(params[:locked_status_ids]),
       approved_status_id: params[:approved_status_id].presence&.to_i
     }
-    attributes[:default_on] = params[:default_on] == '1' if Approvals::FORM
+    attributes[:default_on] = params[:default_on] == '1'
     # A save that sends no (or an unknown) approval order keeps the stored one.
     mode = params[:approval_mode]
     attributes[:approval_mode] = mode if ApprovalProjectSetting::MODES.include?(mode)

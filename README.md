@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/KUWAITNET/redmine_approvals/actions/workflows/ci.yml/badge.svg)](https://github.com/KUWAITNET/redmine_approvals/actions/workflows/ci.yml)
 
-KUWAITNET maintains this independent MIT-licensed edition of [Redmine Approvals](https://github.com/ottuco/redmine_approvals/tree/3e888d1476db48a9a8fa09f710691f05881626ec). It uses the original plugin ID and schema. Install only one edition at a time.
+KUWAITNET maintains this independent MIT-licensed edition of [Redmine Approvals](https://github.com/ottuco/redmine_approvals/tree/3e888d1476db48a9a8fa09f710691f05881626ec). It uses the original plugin ID and keeps the original approval tables. Install only one edition at a time.
 
 [Install](#install) · [Set up](#set-up) · [Upgrade](#upgrade) · [Uninstall](#uninstall)
 
@@ -20,13 +20,13 @@ It adds to the existing trackers and workflows; it changes none of them. Project
 
 | Setting | Meaning |
 |---|---|
-| Switch on by default (optional form extension) | "Needs approval" starts on for new tickets |
+| Switch on by default | "Needs approval" starts on for new tickets |
 | Default approvers | Pre-filled in the picker, editable per ticket |
 | Locked statuses | Statuses a ticket cannot move into while its approval is not approved |
 | On full approval, move to | Optional status set by the final approval (only if the workflow lets the approving user make that move; otherwise skipped and noted on the ticket) |
 | Approval order | "One at a time (in list order)" (default) or "All at once (everyone is asked together)". A round copies it when it starts, so changing it does not change a running round |
 
-**Request approval.** Save the ticket, choose **Ask for approval** under its details, confirm or adjust the default approvers, then submit. Decisions update the panel immediately. Choose **Refresh ticket and notes** to see Redmine's latest notes, status and assignee. Save any open edits before refreshing.
+**Request approval.** Select **Needs approval** on a new ticket or choose **Ask for approval** below an existing ticket. Confirm the approvers and submit. Decisions update the panel immediately. Choose **Refresh ticket and notes** to see Redmine's latest notes, status and assignee. Save any open edits before refreshing.
 
 **Rounds and approvers.**
 - A request is a *round* (`pending`, `approved`, `rejected`, `cancelled`). Each approver is a row (`pending`, `approved`, `rejected`, `replaced`).
@@ -51,15 +51,19 @@ It adds to the existing trackers and workflows; it changes none of them. Project
 
 **Dashboard.** My approvals opens `/approvals` with open tickets waiting for you in active projects. The menu count and My page block use the same query. The project menu opens `/projects/:project_id/approvals` with all pending requests for that project. Search by subject or choose a tab to see your requests, a specific state or all historical rounds. Only visible tickets in projects with approval access are included.
 
+**Activity.** Recent approval activity shows the ten latest linked approval notes the viewer can see. Taking an action on the ticket refreshes this list immediately. Reload to see other users’ actions. Earlier releases did not record journal links, so older notes stay in Redmine’s history. Changes to journal visibility, edits and deletions apply on the next read.
+
+**Saved views.** Choose a tab, search by subject, select a sort order and choose columns. Click **Apply**, then **Save view**. Reuse a name to replace a view. Select a saved view to delete it. Views are private to each user and scoped to the current project or the global dashboard. The subject always links back to the ticket. On the global dashboard, **Use this layout on My page** applies only the columns and sort order to the waiting list.
+
 ## Integrations
 
-The standard install uses Redmine view hooks, plugin menus and permissions. It registers a single adapter for Issue validation and a pre-save check, plus a dependent association to clean up rounds on ticket deletion. It leaves issue forms, issue queries, project settings helpers and core templates alone. No core migration, workflow edit or additional gem is needed.
+The standard install uses Redmine view hooks, plugin menus and permissions. It registers a single adapter for Issue validation and a pre-save check, plus a dependent association to clean up rounds on ticket deletion. New-ticket requests use Redmine creation hooks. Native edit fields and issue queries remain opt-in. The plugin leaves project settings helpers and core templates alone. No core migration, workflow edit or additional gem is needed.
 
 Optional compatibility features are independent. Set the desired environment variables on every Redmine process and restart. Both default to off.
 
 | Variable | Effect |
 |---|---|
-| `APPROVALS_ISSUE_FORM=1` | Adds the Needs approval switch to new and edit forms, restores the project default switch and accepts `approval_requested` and `approval_approver_ids` in issue API writes. A stale browser edit cannot cancel a newer round. |
+| `APPROVALS_ISSUE_FORM=1` | Adds the Needs approval switch to the edit form and accepts `approval_requested` and `approval_approver_ids` in issue API writes. A stale browser edit cannot cancel a newer round. |
 | `APPROVALS_ISSUE_QUERY=1` | Extends IssueQuery with the Approval column and Waiting for approval from filter, including saved queries and exports. |
 
 **Approval API.** Enable Redmine REST access. Authenticate as the acting user with the normal Redmine API key header. Send JSON by POST to the following paths. The same issue visibility, project permissions and round rules apply as in the panel.
@@ -136,7 +140,7 @@ Needs Redmine 6.1 or newer. No extra gems.
        RAILS_ENV=production bundle exec rake redmine:plugins:migrate NAME=approvals
 
 3. Restart Redmine. The plugin's assets are built at the first start, which takes a few seconds longer.
-4. Check Administration > Plugins lists "Approvals 2.0.1".
+4. Check Administration > Plugins lists "Approvals 2.1.0".
 
 Nothing changes for users until the module is enabled on a project.
 
@@ -159,9 +163,9 @@ Nothing changes for users until the module is enabled on a project.
 
 ## Upgrade
 
-Back up the database and plugin folder. Stop Redmine and move the old folder outside `plugins/`. Install the KUWAITNET copy at `plugins/approvals`, run the plugin migration command and restart. Version 2 uses the existing three tables. Do **not** roll back the old migration during replacement.
+Back up the database and plugin folder. Stop Redmine and move the old folder outside `plugins/`. Install the KUWAITNET copy at `plugins/approvals`, run the plugin migration command and restart. Version 2.1 adds two plugin tables for journal links and saved views. Run the migration even when upgrading from 2.0. Do **not** roll back the old migration during replacement.
 
-Before upgrading from 1.0, check saved queries, API clients and project defaults. Enable the corresponding compatibility features if you rely on the original issue fields, automatic form defaults or list filters. Verify a pending request, a blocked transition and a completed round on staging. To roll back, restore the previous plugin directory and restart.
+Before upgrading from 1.0, check saved queries, API clients and project defaults. Enable the corresponding compatibility features if you rely on the original edit fields or list filters. Verify a pending request, a blocked transition and a completed round on staging. To roll back, restore the previous plugin directory and restart.
 
 ## Uninstall
 

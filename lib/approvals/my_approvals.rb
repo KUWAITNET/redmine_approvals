@@ -49,8 +49,16 @@ module Approvals
       end
     end
 
-    def list(tab)
-      rounds(tab).order(updated_at: :desc, id: :desc).preload(:requester, issue: :project, approvers: :user)
+    def list(tab, sort = 'newest')
+      scope = rounds(tab)
+      ordered = case sort
+                when 'oldest' then scope.order(updated_at: :asc, id: :asc)
+                when 'issue_desc' then scope.order(issue_id: :desc)
+                when 'issue_asc' then scope.order(issue_id: :asc)
+                when 'subject' then scope.joins(:issue).order(Issue.arel_table[:subject].asc)
+                else scope.order(updated_at: :desc)
+                end
+      ordered.order(id: :desc).preload(:requester, issue: :project, approvers: :user)
     end
   end
 end

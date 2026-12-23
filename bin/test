@@ -78,7 +78,7 @@ production:
   database: db/production.sqlite3
 YML
 
-bundle install --quiet
+bundle install --local --quiet 2>/dev/null || bundle install --quiet
 
 if [ -n "${SERVER}" ]; then
   export RAILS_ENV=development
@@ -102,7 +102,7 @@ status=0
 if [ -z "${BOOT}" ]; then
   bin/rails redmine:plugins:test NAME=approvals || status=$?
   APPROVALS_ISSUE_FORM=0 APPROVALS_ISSUE_QUERY=0 bin/rails test \
-    plugins/approvals/test/integration/approval_{dashboard,top_menu,status_guard}_test.rb || status=$?
+    plugins/approvals/test/integration/approval_{dashboard,top_menu,status_guard,start}_test.rb || status=$?
 fi
 
 # Production boot check: production eager-loads every class (plugin lib/ and app/ included) before

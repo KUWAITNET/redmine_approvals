@@ -1,0 +1,15 @@
+<% entries = ApprovalActivity.notes(issue).to_a %>
+<% if entries.any? %>
+  <details class="approval-activity" <%= 'open' if updated %>>
+    <summary><%= l(:label_approval_activity) %></summary>
+    <ol>
+      <% entries.each do |entry| %>
+        <li>
+          <strong><%= Approvals::Flow.name_of(entry.user) %></strong>
+          <time datetime="<%= entry.created_on.iso8601 %>"><%= format_time entry.created_on %></time>
+          <div><%= entry.notes %></div>
+        </li>
+      <% end %>
+    </ol>
+  </details>
+<% end %>

@@ -158,7 +158,7 @@ module Approvals
         row.update!(state: 'approved', decided_at: Time.current)
         round.parallel? ? append_added(round, chosen) : place_next(round, chosen)
         if round.approvers.any? { |a| a.state == 'pending' }
-          journal!(approved_text(round, note))
+          journal!(round, approved_text(round, note))
           emit(:approved_step, round)
           emit(:added, round, to: chosen) if round.parallel? && chosen
         else
@@ -176,7 +176,7 @@ module Approvals
 
         row.update!(state: 'rejected', reason: reason, decided_at: Time.current)
         round.update!(state: 'rejected')
-        journal!(I18n.t(:journal_approvals_rejected, name: self.class.name_of(user), reason: reason), notify: true)
+        journal!(round, I18n.t(:journal_approvals_rejected, name: self.class.name_of(user), reason: reason), notify: true)
         emit(:rejected, round)
         round
       end
@@ -211,7 +211,7 @@ module Approvals
 
         fresh = round.approvers.create!(user: person, position: old.position)
         old.update!(state: 'replaced', replaced_by_id: fresh.id)
-        journal!(I18n.t(:journal_approvals_swapped, old: self.class.name_of(old.user), new: self.class.name_of(person)))
+        journal!(round, I18n.t(:journal_approvals_swapped, old: self.class.name_of(old.user), new: self.class.name_of(person)))
         emit(:swapped, round, to: person)
         round
       end
@@ -233,7 +233,7 @@ module Approvals
                                 state: mine ? 'approved' : 'pending', decided_at: (Time.current if mine))
         round.approvers.reset # before requester_line: its "(n of m)" must count the new row
         text = I18n.t(:journal_approvals_added, name: self.class.name_of(person))
-        journal!(mine ? "#{text}\n#{requester_line(round)}" : text)
+        journal!(round, mine ? "#{text}\n#{requester_line(round)}" : text)
         emit(:added, round, to: person) if round.waiting_on_users.include?(person)
         round
       end
@@ -257,7 +257,7 @@ module Approvals
         renumber(decided + wanted.map { |id| by_user[id] })
         round.approvers.reset
         names = wanted.map { |id| self.class.name_of(by_user[id].user) }.join(' → ')
-        journal!(I18n.t(:journal_approvals_reordered, names: names))
+        journal!(round, I18n.t(:journal_approvals_reordered, names: names))
         emit(:reordered, round) unless round.waiting_on == first
         round
       end
@@ -279,7 +279,7 @@ module Approvals
         first = round.waiting_on
         row.update!(state: 'replaced')
         round.approvers.reset
-        journal!(I18n.t(:journal_approvals_removed, name: self.class.name_of(row.user)))
+        journal!(round, I18n.t(:journal_approvals_removed, name: self.class.name_of(row.user)))
         emit(:removed, round, to: row.user) if waited_on
         emit(:reordered, round) unless round.parallel? || round.waiting_on == first
         round
@@ -292,7 +292,7 @@ module Approvals
         raise Denied, I18n.t(:error_approvals_not_allowed) unless can_cancel?(round)
 
         round.update!(state: 'cancelled')
-        journal!(I18n.t(:journal_approvals_cancelled), notify: true)
+        journal!(round, I18n.t(:journal_approvals_cancelled), notify: true)
         emit(:cancelled, round)
         round
       end
@@ -324,7 +324,7 @@ module Approvals
       pending = round.approvers.any? { |a| a.state == 'pending' }
       # With nobody left pending, complete! writes "Approved by" itself.
       text = "#{text}\n#{requester_line(round)}" if pending && round.approvers.any? { |a| a.user_id == user.id }
-      journal!(text)
+      journal!(round, text)
       emit(:requested, round)
       complete!(round) unless pending
       round
@@ -364,7 +364,7 @@ module Approvals
       end
       assignee = assignable_user(assign_to_id)
       changes[:assigned_to_id] = assignee.id if assignee
-      journal!(text, changes, notify: true)
+      journal!(round, text, changes, notify: true)
       emit(:approved, round)
     end
 

@@ -1,7 +1,7 @@
 <%# "Needs approval" on the ticket form. New: on or off with the approvers. Edit: ticked while a round
     waits (untick cancels it, requester or manager only), or off when a round may be asked for. %>
 <% project = issue.project %>
-<% if project&.module_enabled?(:approvals) %>
+<% if (Approvals::FORM || issue.new_record?) && project&.module_enabled?(:approvals) %>
   <%# The wrapper stays even when empty: update.js.erb redraws it after a panel action. %>
   <div id="approval-switch" class="approval-switch">
   <%
@@ -14,10 +14,17 @@
     <%
       setting = ApprovalProjectSetting.for(project) || ApprovalProjectSetting.new
       fallback = can_cancel || (issue.new_record? && setting.default_on)
-      switch = issue.approval_switch # nil: nothing asked, or the posted switch is stale
+      if Approvals::FORM
+        switch = issue.approval_switch
+        ids = issue.approval_approver_ids
+      else
+        fields = params[:issue] || {}
+        switch = fields[:approval_requested]
+        ids = fields[:approval_approver_ids]
+      end
       on = switch.nil? ? fallback : switch == '1'
       options = flow.candidates
-      picked = issue.approval_approver_ids.nil? ? setting.default_approver_ids : flow.pick(issue.approval_approver_ids).map(&:id)
+      picked = ids.nil? ? setting.default_approver_ids : flow.pick(ids).map(&:id)
       selected = picked.filter_map { |id| options.detect { |u| u.id == id } }
       locked = setting.locked_statuses.map(&:name)
     %>

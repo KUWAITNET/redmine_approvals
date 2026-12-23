@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.1.0 — KUWAITNET
+
+- Request approval on new tickets through Redmine hooks in the standard installation.
+- Show the latest visible approval notes immediately after each action.
+- Save private dashboard filters, layouts and sorting. Reuse a layout on My page.
+- Run the plugin migration to create the activity links and saved views tables. Existing journal notes remain in Redmine history.
+
 ## 2.0.1 — KUWAITNET
 
 - Separate status decisions from the Rails validator and optional form input.

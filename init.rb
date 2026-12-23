@@ -6,7 +6,7 @@ Redmine::Plugin.register :approvals do
   url 'https://github.com/KUWAITNET/redmine_approvals'
   author_url 'https://kuwaitnet.com'
   description 'Ticket approvals: inline approve/reject, status locks, notifications.'
-  version '2.0.1'
+  version '2.1.0'
   requires_redmine version_or_higher: '6.1.0'
   settings default: { 'mattermost_url' => '', 'mattermost_token_file' => '' }, partial: 'settings/approvals'
 
@@ -28,6 +28,7 @@ require_relative 'lib/approvals/integrations/issue_validator'
 require_relative 'lib/approvals/mattermost'
 require_relative 'lib/approvals/notifier'
 require_relative 'lib/approvals/flow'
+require_relative 'lib/approvals/new_request' unless Approvals::FORM
 require_relative 'lib/approvals/hooks'
 require_relative 'lib/approvals/issue_form' if Approvals::FORM
 require_relative 'lib/approvals/issue_query_patch' if Approvals::QUERY

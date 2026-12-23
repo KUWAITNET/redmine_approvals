@@ -3,6 +3,7 @@
 class ApprovalRound < ApplicationRecord
   STATES = %w[pending approved rejected cancelled].freeze
 
+  has_many :activities, class_name: 'ApprovalActivity', foreign_key: :round_id, dependent: :delete_all
   belongs_to :issue
   belongs_to :requester, class_name: 'User'
   has_many :approvers, -> { order(:position, :id) },

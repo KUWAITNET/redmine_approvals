@@ -16,6 +16,15 @@ class ApprovalStartTest < Redmine::IntegrationTest
     Role.find(2).add_permission!(:view_approvals)
   end
 
+  def test_creation_never_bypasses_the_status_lock
+    WorkflowTransition.create!(role_id: 1, tracker_id: 1, old_status_id: 0, new_status_id: 5)
+    log_user('jsmith', 'jsmith')
+    assert_no_difference 'Issue.count' do
+      post_new_ticket('status_id' => '5', 'approval_requested' => '1', 'approval_approver_ids' => ['3'])
+    end
+    assert_select '#errorExplanation', /Dave Lopper/
+  end
+
   def test_new_ticket_with_switch_starts_round
     log_user('jsmith', 'jsmith')
 
@@ -144,7 +153,7 @@ class ApprovalStartTest < Redmine::IntegrationTest
     get '/issues/1/edit'
 
     assert_response :success
-    assert_select 'input[type=checkbox][name=?]', 'issue[approval_requested]'
+    assert_select 'input[type=checkbox][name=?]', 'issue[approval_requested]', Approvals::FORM ? 1 : 0
     assert_select 'input[type=checkbox][name=?][checked]', 'issue[approval_requested]', 0
   end
 

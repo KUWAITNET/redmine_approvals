@@ -38,6 +38,74 @@ class ApprovalDashboardTest < Redmine::IntegrationTest
     assert_select 'td.approval', /Robert Hill/
   end
 
+  def test_activity_is_live_and_respects_journal_visibility
+    log_user('dlopper', 'foo')
+    post '/issues/1/approvals/approve', params: { note: 'Checked on staging' }, xhr: true
+    assert_response :success
+    assert_includes response.body, 'Checked on staging'
+    get '/issues/1'
+    assert_select '.approval-activity li', 2
+    assert_select '.approval-activity li:first-child', /Checked on staging/
+    note = Journal.find(ApprovalActivity.order(:id).last.journal_id)
+    note.update_column(:notes, 'Amended decision')
+    get '/issues/1'
+    assert_select '.approval-activity li:first-child', /Amended decision/
+    note.delete
+    get '/issues/1'
+    assert_select '.approval-activity li', 1
+  end
+
+  def test_saved_views_are_personal_and_project_scoped
+    log_user('jsmith', 'jsmith')
+    post '/approvals/views', params: { name: 'Team', tab: 'requested', columns: %w[subject mode unknown],
+                                      sort: 'subject', q: 'recipes', preferred: '1' }
+    view = ApprovalView.find_by!(user_id: 2, project_key: 0, name: 'Team')
+    assert view.preferred?
+    assert_equal %w[subject mode], view.options['columns']
+    follow_redirect!
+    assert_response :success
+    assert_select 'td.approval-mode', 1
+    assert_select 'td.approval', 0
+    get '/projects/ecookbook/approvals', params: { view_id: view.id }
+    assert_response :not_found
+    post '/logout'
+    log_user('dlopper', 'foo')
+    get '/approvals', params: { view_id: view.id }
+    assert_response :not_found
+    delete "/approvals/views/#{view.id}"
+    assert_response :not_found
+    assert ApprovalView.exists?(view.id)
+  end
+
+  def test_my_page_uses_only_layout_from_the_preferred_view
+    user = User.find(3)
+    user.pref.my_page_layout = { 'top' => ['approvals_waiting'] }
+    user.pref.save!
+    log_user('dlopper', 'foo')
+    post '/approvals/views', params: { name: 'Personal', tab: 'rejected', q: 'unrelated search',
+                                      columns: %w[subject mode], preferred: '1' }
+    get '/my/page'
+    assert_select '#block-approvals_waiting td.approval-mode', 1
+    assert_select '#block-approvals_waiting td.approval', 0
+    assert_select '#block-approvals_waiting a[href=?]', '/issues/1'
+  end
+
+  def test_saved_project_view_can_be_updated_and_removed
+    log_user('jsmith', 'jsmith')
+    data = { project_id: 'ecookbook', name: 'Review', sort: 'issue_asc' }
+    post '/approvals/views', params: data
+    follow_redirect!
+    assert_response :success
+    assert_select '.approval-views a', text: 'Review'
+    post '/approvals/views', params: data.merge(sort: 'oldest')
+    views = ApprovalView.where(user_id: 2, project_key: 1)
+    assert_equal 1, views.count
+    assert_equal 'oldest', views.first.options['sort']
+    delete "/approvals/views/#{views.first.id}", params: { project_id: 'ecookbook' }
+    assert_redirected_to '/projects/ecookbook/approvals'
+    assert_empty views.reload
+  end
+
   def test_project_list_search_and_history
     log_user('jsmith', 'jsmith')
     get '/projects/ecookbook/approvals'

@@ -7,18 +7,19 @@ module Approvals
     # may have been loaded before someone else saved it: on a stale save, reload and try once more.
     # notify: whether Redmine mails its normal "issue updated" for the journal. On for outcomes
     # (rejected, cancelled, final approval), off for the steps our own targeted mails already cover.
-    def journal!(note, changes = {}, notify: false)
-      write_journal(note, changes, notify)
+    def journal!(round, note, changes = {}, notify: false)
+      write_journal(round, note, changes, notify)
     rescue ActiveRecord::StaleObjectError
       issue.reload
-      write_journal(note, changes, notify)
+      write_journal(round, note, changes, notify)
     end
 
     private
 
-    def write_journal(note, changes, notify)
+    def write_journal(round, note, changes, notify)
       issue.clear_journal
-      issue.init_journal(user, note).notify = notify
+      journal = issue.init_journal(user, note)
+      journal.notify = notify
       if changes.empty?
         issue.save(validate: false)
       else
@@ -27,10 +28,12 @@ module Approvals
           reason = issue.errors.full_messages.to_sentence
           issue.reload
           issue.clear_journal
-          issue.init_journal(user, "#{note} (#{reason})").notify = notify
+          journal = issue.init_journal(user, "#{note} (#{reason})")
+          journal.notify = notify
           issue.save(validate: false)
         end
       end
+      round.activities.create!(journal_id: journal.id) if journal.persisted?
       issue.clear_journal
     end
   end

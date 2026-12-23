@@ -54,3 +54,10 @@
 .approval-sortable { display: contents; }
 .approval-sortable .approval-tag { padding-right: 9px; }
 .approval-tag-fixed { padding-right: 9px; border-color: #e3e6ea; background: #f2f3f5; color: #6b7380; }
+
+.approval-activity { margin-top: 1em; }
+.approval-activity summary { cursor: pointer; font-weight: bold; }
+.approval-activity ol { list-style: none; margin: .6em 0; padding: 0; }
+.approval-activity li { padding: .5em 1em; border-inline-start: 2px solid #9ab4c9; }
+.approval-activity time { font-size: .9em; margin-inline-start: .5em; opacity: .8; }
+.approval-activity li div { white-space: pre-wrap; overflow-wrap: anywhere; margin-top: .2em; }

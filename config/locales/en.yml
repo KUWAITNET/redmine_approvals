@@ -1,4 +1,19 @@
 en:
+  label_approval_activity: Recent approval activity
+  label_approval_columns: Columns and sorting
+  label_approval_save_view: Save view
+  label_approval_view_name: View name
+  label_approval_saved_views: Saved views
+  label_approval_preferred: Use this layout on My page
+  label_approval_newest: Recently updated
+  label_approval_oldest: Oldest update
+  label_approval_issue_desc: Highest ticket number
+  label_approval_issue_asc: Lowest ticket number
+  label_approval_subject: Subject A–Z
+  label_approval_direction: Sort by
+  label_approval_reset: Reset
+  error_approval_view_name: Enter a unique view name of up to 80 characters.
+  text_approval_replace: Reuse a name to update that view.
   label_approval_settings: Approval settings
   label_approvals_waiting: Waiting for me
   label_approvals_requested: Requested by me

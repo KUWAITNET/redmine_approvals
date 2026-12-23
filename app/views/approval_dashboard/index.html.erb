@@ -1,10 +1,22 @@
 <% html_title l(:label_approvals) %>
 <h2><%= l(@project ? :label_approvals : :label_approvals_mine) %></h2>
 <% path = @project ? project_approvals_path(@project) : approvals_path %>
+<% if @views.any? %>
+  <p class="approval-views">
+    <strong><%= l(:label_approval_saved_views) %></strong>
+    <% @views.each do |view| %>
+      <%= link_to view.name, "#{path}?view_id=#{view.id}", class: ('selected' if @view == view) %>
+    <% end %>
+  </p>
+  <% if @view %>
+    <%= button_to l(:button_delete), approval_view_path(@view, project_id: @project&.identifier),
+                  method: :delete, data: { confirm: l(:text_are_you_sure) } %>
+  <% end %>
+<% end %>
 <div class="tabs">
   <ul>
     <% Approvals::MyApprovals::TABS.each do |tab| %>
-      <li><%= link_to l("label_approvals_#{tab}"), "#{path}?#{ {tab: tab, q: @search}.to_query }",
+      <li><%= link_to l("label_approvals_#{tab}"), "#{path}?#{@filters.merge('tab' => tab).to_query}",
                       class: ('selected' if @tab == tab) %></li>
     <% end %>
   </ul>
@@ -12,8 +24,36 @@
 <%= form_tag path, method: :get, id: 'approval-search' do %>
   <%= hidden_field_tag :tab, @tab %>
   <%= label_tag :approval_subject, l(:field_subject) %>
-  <%= search_field_tag :q, @search, id: 'approval_subject', maxlength: 120 %>
+  <%= search_field_tag :q, @filters['q'], id: 'approval_subject', maxlength: 120 %>
+  <%= label_tag :approval_sort, l(:label_approval_direction) %>
+  <%= select_tag :sort, options_for_select(ApprovalView::SORTS.map { |s| [l("label_approval_#{s}"), s] }, @filters['sort']), id: 'approval_sort' %>
   <%= submit_tag l(:button_apply), name: nil %>
+  <%= link_to l(:label_approval_reset), path %>
+  <details class="box">
+    <summary><%= l(:label_approval_columns) %></summary>
+    <%= hidden_field_tag 'columns[]', 'subject', id: nil %>
+    <% ApprovalView::COLUMNS.except('subject').each do |key, label| %>
+      <label><%= check_box_tag 'columns[]', key, @filters['columns'].include?(key), id: "approval_col_#{key}" %> <%= l(label) %></label>
+    <% end %>
+  </details>
 <% end %>
-<%= render partial: 'approval_dashboard/list', locals: { rounds: @rounds } %>
+<details class="box">
+  <summary><%= l(:label_approval_save_view) %></summary>
+  <%= form_tag approval_views_path, method: :post do %>
+    <%= hidden_field_tag :project_id, @project.identifier, id: nil if @project %>
+    <% @filters.each do |key, value| %>
+      <% Array(value).each do |item| %>
+        <%= hidden_field_tag key == 'columns' ? 'columns[]' : key, item, id: nil %>
+      <% end %>
+    <% end %>
+    <%= label_tag :approval_view_name, l(:label_approval_view_name) %>
+    <%= text_field_tag :name, @view&.name, id: 'approval_view_name', maxlength: 80, required: true %>
+    <% unless @project %>
+      <label><%= check_box_tag :preferred, '1', @view&.preferred? %> <%= l(:label_approval_preferred) %></label>
+    <% end %>
+    <%= submit_tag l(:button_save) %>
+    <em><%= l(:text_approval_replace) %></em>
+  <% end %>
+</details>
+<%= render partial: 'approval_dashboard/list', locals: { rounds: @rounds, columns: @filters['columns'] } %>
 <span class="pagination"><%= pagination_links_full @pages %></span>

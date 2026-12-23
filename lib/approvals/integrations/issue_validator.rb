@@ -7,12 +7,22 @@ module Approvals
         return unless issue.new_record? || issue.will_save_change_to_status_id?
         return unless issue.project
 
+        proposed = NewRequest.approvers(issue) if !FORM && issue.new_record?
+        if proposed&.empty?
+          issue.errors.add(:base, I18n.t(:error_approvals_no_approvers))
+          return true
+        end
+
         blockers = Policies::StatusPolicy.blockers(
           issue_id: issue.persisted? ? issue.id : nil,
           status_id: issue.status_id,
           setting: ApprovalProjectSetting.for(issue.project)
         ) do |round|
-          IssueForm.proposed_approvers(issue, round) if FORM
+          if FORM
+            IssueForm.proposed_approvers(issue, round)
+          elsif proposed
+            proposed.reject { |user| user.id == User.current.id }
+          end
         end
         return unless blockers
 
