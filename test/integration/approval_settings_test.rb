@@ -19,7 +19,7 @@ class ApprovalSettingsTest < Redmine::IntegrationTest
       locked_status_ids: ['', '5'], approved_status_id: '3'
     }
 
-    assert_redirected_to '/projects/ecookbook/settings/approvals'
+    assert_redirected_to '/projects/ecookbook/approval_settings'
     setting = ApprovalProjectSetting.for(Project.find(1))
     assert setting.default_on
     assert_equal [2, 3], setting.default_approvers.map(&:id)
@@ -40,7 +40,7 @@ class ApprovalSettingsTest < Redmine::IntegrationTest
   def test_settings_tab_shows_form_for_manager
     log_user('jsmith', 'jsmith')
 
-    get '/projects/ecookbook/settings/approvals'
+    get '/projects/ecookbook/approval_settings'
 
     assert_response :success
     assert_select 'form[action=?]', '/projects/ecookbook/approval_settings'
@@ -54,13 +54,13 @@ class ApprovalSettingsTest < Redmine::IntegrationTest
     Role.find(1).add_permission!(:view_approvals) # jsmith (2) is Manager; dlopper (3) is Developer, without it
     log_user('jsmith', 'jsmith')
 
-    get '/projects/ecookbook/settings/approvals'
+    get '/projects/ecookbook/approval_settings'
 
     assert_select '#approval_settings_form .approval-add option[value="2"]', 1
     assert_select '#approval_settings_form .approval-add option[value="3"]', 0
 
     enable_approvals(Project.find(1), approvers: [3])
-    get '/projects/ecookbook/settings/approvals'
+    get '/projects/ecookbook/approval_settings'
 
     assert_select '#approval_settings_form input[name=?][value="3"]', 'default_approver_ids[]'
   end
@@ -72,13 +72,13 @@ class ApprovalSettingsTest < Redmine::IntegrationTest
     Member.find_by!(project_id: 1, user_id: 3).update!(role_ids: [role.id])
     log_user('dlopper', 'foo')
 
-    get '/projects/ecookbook/settings/approvals'
+    get '/projects/ecookbook/approval_settings'
 
     assert_response :success
-    assert_select '#tab-approvals'
+    assert_select 'h2', text: 'Approval settings'
     assert_select 'form#approval_settings_form'
     patch '/projects/ecookbook/approval_settings', params: { default_on: '1', locked_status_ids: ['', '5'] }
-    assert_redirected_to '/projects/ecookbook/settings/approvals'
+    assert_redirected_to '/projects/ecookbook/approval_settings'
     assert ApprovalProjectSetting.for(Project.find(1)).default_on
   end
 
@@ -87,7 +87,7 @@ class ApprovalSettingsTest < Redmine::IntegrationTest
     Role.find(1).add_permission!(:view_approvals) # jsmith (2) can approve, so is offered
     log_user('jsmith', 'jsmith')
 
-    get '/projects/ecookbook/settings/approvals'
+    get '/projects/ecookbook/approval_settings'
 
     assert_response :success
     assert_select 'form#approval_settings_form .approval-picker[data-field=?]', 'default_approver_ids[]' do
@@ -178,7 +178,7 @@ class ApprovalSettingsTest < Redmine::IntegrationTest
     round = ApprovalRound.create!(issue_id: 1, requester_id: 2, number: 1)
     round.approvers.create!(user_id: 2, position: 1)
     round.approvers.create!(user_id: 3, position: 2)
-    assert_equal round, Issue.find(1).approval_round
+    assert_equal round, ApprovalRound.latest_for(Issue.find(1))
 
     Issue.find(1).destroy
 

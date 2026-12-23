@@ -1,38 +1,55 @@
 # frozen_string_literal: true
 
 module Approvals
-  # "My approvals" in the top bar and the My page block: open tickets waiting on the current user, in
-  # active projects. The link opens the plain issue list with the same filters, so it can be changed or saved.
-  module MyApprovals
-    FILTER = IssueQueryPatch::FILTER
-    COLUMNS = %w[project tracker approval subject].freeze
-    # A literal, not Project::STATUS_ACTIVE: models are not loaded yet when init.rb registers the menu.
-    # Not frozen: the menu renderer rewrites :controller in place.
-    URL = {
-      controller: 'issues', action: 'index', set_filter: 1,
-      f: ['status_id', FILTER, 'project.status', ''],
-      op: { 'status_id' => 'o', FILTER => '=', 'project.status' => '=' },
-      v: { FILTER => ['me'], 'project.status' => ['1'] },
-      c: COLUMNS, sort: 'updated_on:desc'
-    }
-
-    def self.query(name: nil)
-      query = IssueQuery.new(name: name || '_', user: User.current)
-      query.add_filter FILTER, '=', ['me']
-      query.add_filter 'project.status', '=', [Project::STATUS_ACTIVE.to_s]
-      query
-    end
+  # The menu, dashboard and My page block share the same visibility and turn rules.
+  class MyApprovals
+    URL = { controller: 'approval_dashboard', action: 'index' }
+    TABS = %w[waiting requested pending approved rejected cancelled history].freeze
 
     def self.visible?
       User.current.logged? && User.current.allowed_to?(:view_approvals, nil, global: true)
     end
 
-    # "My approvals (3)", or "My approvals" when nothing waits. One count query per page.
     def self.caption
-      query = self.query
-      count = query.filters.key?(FILTER) ? query.issue_count : 0
+      count = new.rounds('waiting').count
       label = I18n.t(:label_approvals_mine)
       count.positive? ? "#{label} (#{count})" : label
+    end
+
+    def initialize(project = nil, search = nil)
+      @user = User.current
+      projects = Project.active.where(Project.allowed_to_condition(@user, :view_approvals))
+      @issues = Issue.visible(@user).where(project_id: projects.select(:id))
+      @issues = @issues.where(project_id: project.id) if project
+      if search.present?
+        pattern = "%#{Issue.sanitize_sql_like(search.downcase, '!')}%"
+        @issues = @issues.where("LOWER(issues.subject) LIKE ? ESCAPE '!'", pattern)
+      end
+    end
+
+    def rounds(tab)
+      scope = ApprovalRound.where(issue_id: @issues.select(:id))
+      return scope if tab == 'history'
+
+      scope = scope.where('approval_rounds.number = (SELECT MAX(r.number) FROM approval_rounds r
+                                                    WHERE r.issue_id = approval_rounds.issue_id)')
+      case tab
+      when 'waiting'
+        scope.where(state: 'pending', issue_id: @issues.open.select(:id)).where(<<~SQL, @user.id)
+          EXISTS (SELECT 1 FROM approval_approvers a
+                  WHERE a.round_id = approval_rounds.id AND a.state = 'pending' AND a.user_id = ?
+                  AND (approval_rounds.mode = 'parallel' OR a.id = (
+                    SELECT first_row.id FROM approval_approvers first_row
+                    WHERE first_row.round_id = approval_rounds.id AND first_row.state = 'pending'
+                    ORDER BY first_row.position, first_row.id LIMIT 1)))
+        SQL
+      when 'requested' then scope.where(requester_id: @user.id)
+      else scope.where(state: tab)
+      end
+    end
+
+    def list(tab)
+      rounds(tab).order(updated_at: :desc, id: :desc).preload(:requester, issue: :project, approvers: :user)
     end
   end
 end

@@ -229,8 +229,8 @@ class ApprovalNotifyTest < Redmine::IntegrationTest
     as('dlopper') { act(:approve) }
 
     assert_response :success
-    assert_equal [2, 3], Issue.find(1).approval_round.progress
-    assert_equal 4, Issue.find(1).approval_round.waiting_on.id
+    assert_equal [2, 3], ApprovalRound.latest_for(Issue.find(1)).progress
+    assert_equal 4, ApprovalRound.latest_for(Issue.find(1)).waiting_on.id
     assert_not_empty approval_mails
   end
 
@@ -246,7 +246,7 @@ class ApprovalNotifyTest < Redmine::IntegrationTest
     end
 
     assert_response :success
-    assert_equal 'pending', Issue.find(1).approval_round.state
+    assert_equal 'pending', ApprovalRound.latest_for(Issue.find(1)).state
     assert_equal %w[dlopper@somenet.foo], @posts.map(&:first)
   end
 

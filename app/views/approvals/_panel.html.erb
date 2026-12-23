@@ -1,6 +1,6 @@
 <%
   flow = Approvals::Flow.new(issue, User.current)
-  round = flow.viewable? ? issue.approval_round : nil
+  round = flow.viewable? ? ApprovalRound.latest_for(issue) : nil
   error = local_assigns[:error]
 %>
 <% if flow.panel?(round) %>
@@ -9,17 +9,17 @@
     setting = ApprovalProjectSetting.for(issue.project) || ApprovalProjectSetting.new
     locked = setting.locked_statuses.map(&:name)
     done, total = round ? round.progress : [0, 0]
-    # No round yet: most tickets never need one, so the box stays hidden and a plain "Ask for
-    # approval" link (moved into the ticket's top action row by approvals.js) opens it. A refused
-    # ask (error) keeps it open.
     unasked = round.nil?
   %>
-  <div id="approval-panel" class="approval-panel approval-state-<%= state || 'none' %>" data-issue-id="<%= issue.id %>"<% if unasked && !error %> hidden<% end %>>
+  <div id="approval-widget">
     <% if unasked %>
-      <template class="approval-ask-template">
-        <%= link_to sprite_icon('checked', l(:label_approvals_ask)), '#approval-panel',
-                    class: 'icon icon-approval-ask approval-ask-link', 'aria-controls': 'approval-panel' %>
-      </template>
+      <%= link_to sprite_icon('checked', l(:label_approvals_ask)), '#approval-panel',
+                  class: 'icon approval-ask-link', 'aria-controls': 'approval-panel',
+                  'aria-expanded': error.present?.to_s %>
+    <% end %>
+  <div id="approval-panel" class="approval-panel approval-state-<%= state || 'none' %>" data-issue-id="<%= issue.id %>"<% if unasked && !error %> hidden<% end %>>
+    <% if local_assigns[:updated] %>
+      <%= link_to l(:label_approvals_refresh), issue_path(issue), class: 'approval-refresh' %>
     <% end %>
     <% if error %><div class="approval-error" role="alert"><%= error %></div><% end %>
     <div class="approval-head">
@@ -126,5 +126,6 @@
         </div>
       <% end %>
     <% end %>
+  </div>
   </div>
 <% end %>

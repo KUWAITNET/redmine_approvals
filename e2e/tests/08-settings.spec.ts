@@ -2,7 +2,7 @@ import { expect, test } from '../helpers/session';
 import { PROJECT } from '../helpers/users';
 import type { Page } from '@playwright/test';
 
-const SETTINGS = `/projects/${PROJECT}/settings/approvals`;
+const SETTINGS = `/projects/${PROJECT}/approval_settings`;
 
 function form(page: Page) {
   return page.locator('#approval_settings_form');

@@ -45,9 +45,9 @@ export class Panel {
     await this.submitted('reject', box.getByRole('button', { name: 'Confirm reject' }));
   }
 
-  // The plain "Ask for approval" link in the ticket's top action row (tickets with no approval yet).
+  // The plain "Ask for approval" link in the ticket's approval widget (tickets with no approval yet).
   askLink(): Locator {
-    return this.page.locator('#content > .contextual a.approval-ask-link');
+    return this.page.locator('#approval-widget a.approval-ask-link');
   }
 
   // No approval yet: the top link opens the hidden box. After a cancel or a rejection: the panel button.

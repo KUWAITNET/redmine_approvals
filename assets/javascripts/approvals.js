@@ -115,26 +115,6 @@
     chip.focus();
   });
 
-  // A ticket with no approval yet: its hidden box carries a plain "Ask for approval" link, shown in
-  // the ticket's top action row (core has no hook there), before the "..." menu. Run on page load
-  // and after every panel redraw; a redrawn box with an approval has no link, so it goes away.
-  function placeAskLink() {
-    document.querySelectorAll('.approval-ask-link').forEach(function (link) { link.remove(); });
-    var template = document.querySelector('#approval-panel template.approval-ask-template');
-    var menu = document.querySelector('#content > .contextual');
-    if (!template || !menu) { return; }
-    var link = template.content.firstElementChild.cloneNode(true);
-    link.setAttribute('aria-expanded', String(!document.getElementById('approval-panel').hidden));
-    menu.insertBefore(link, menu.querySelector(':scope > .drdn'));
-  }
-  window.approvals = { placeAskLink: placeAskLink };
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', placeAskLink);
-  } else {
-    placeAskLink();
-  }
-
-  // The top link opens the box with the approver picker; clicking it again closes it.
   function toggleAsk(link) {
     var panel = document.getElementById('approval-panel');
     if (!panel) { return; }
@@ -158,7 +138,7 @@
   // Reject stays disabled until a reason is typed.
   document.addEventListener('input', function (event) {
     var field = event.target;
-    if (!field.matches('textarea[data-required]')) { return; }
+    if (!field.matches('.approval-box textarea[data-required]')) { return; }
     var submit = field.closest('form').querySelector('button[type=submit]');
     if (submit) { submit.disabled = field.value.trim() === ''; }
   });

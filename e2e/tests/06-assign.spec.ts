@@ -26,6 +26,7 @@ test('6. final approval with "Assign to": one journal, panel collapses to "Appro
   await expect(panel.root.getByRole('button')).toHaveCount(0);
 
   // the assignee changed in the same journal as the approval note
+  await lina.locator('.approval-refresh').click();
   const entry = lina.locator('#history .journal', { hasText: 'Approved by Lina Saleh (2 of 2)' });
   await expect(entry).toHaveCount(1);
   await expect(entry).toContainText('Karim Aziz');

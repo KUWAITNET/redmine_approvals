@@ -1,6 +1,9 @@
 # frozen_string_literal: true
 
 Rails.application.routes.draw do
+  get 'approvals', to: 'approval_dashboard#index', as: :approvals
+  get 'projects/:project_id/approvals', to: 'approval_dashboard#index', as: :project_approvals
+  get 'projects/:project_id/approval_settings', to: 'approval_settings#show'
   patch 'projects/:project_id/approval_settings', to: 'approval_settings#update', as: :project_approval_settings
   post 'issues/:issue_id/approvals', to: 'approvals#create', as: :issue_approvals
   %w[approve reject ask_again swap add remove reorder cancel].each do |action|

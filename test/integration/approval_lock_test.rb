@@ -89,7 +89,7 @@ class ApprovalLockTest < Redmine::IntegrationTest
     assert_response :success
     issue = Issue.find(1)
     assert_equal [3, 2], [issue.status_id, issue.assigned_to_id]
-    assert_equal 'approved', issue.approval_round.state
+    assert_equal 'approved', ApprovalRound.latest_for(issue).state
     assert_equal before + 1, issue.journals.count
     journal = issue.journals.reorder(:id).last
     assert_equal 'Approved by Dave Lopper (2 of 2)', journal.notes
@@ -104,7 +104,7 @@ class ApprovalLockTest < Redmine::IntegrationTest
     assert_response :success
     issue = Issue.find(1)
     assert_equal 1, issue.status_id
-    assert_equal 'approved', issue.approval_round.state
+    assert_equal 'approved', ApprovalRound.latest_for(issue).state
     assert_includes issue.journals.reorder(:id).last.notes, 'Approved; status not changed: workflow does not allow it'
   end
 
@@ -131,7 +131,7 @@ class ApprovalLockTest < Redmine::IntegrationTest
     post '/issues/1/approvals', params: { approver_ids: %w[2] }, xhr: true
 
     issue = Issue.find(1)
-    assert_equal 'approved', issue.approval_round.state
+    assert_equal 'approved', ApprovalRound.latest_for(issue).state
     assert_equal 3, issue.status_id
     journals = issue.journals.where('notes LIKE ?', 'Approved by John Smith%')
     assert_equal ['Approved by John Smith (1 of 1)'], journals.map(&:notes)
@@ -158,7 +158,7 @@ class ApprovalLockTest < Redmine::IntegrationTest
     Approvals::Flow.new(issue, User.current).approve
 
     fresh = Issue.find(1)
-    assert_equal 'approved', fresh.approval_round.state
+    assert_equal 'approved', ApprovalRound.latest_for(fresh).state
     assert_equal 3, fresh.status_id
     assert_equal 'Approved by Dave Lopper (2 of 2)', fresh.journals.reorder(:id).last.notes
   ensure
@@ -166,7 +166,7 @@ class ApprovalLockTest < Redmine::IntegrationTest
   end
 
   def test_stale_issue_still_gets_the_journal_on_a_plain_approval
-    Issue.find(1).approval_round.approvers.create!(user: User.find(4), position: 3)
+    ApprovalRound.latest_for(Issue.find(1)).approvers.create!(user: User.find(4), position: 3)
     issue = Issue.find(1)
     Issue.where(id: 1).update_all('lock_version = lock_version + 1')
     User.current = User.find(3)
@@ -186,7 +186,7 @@ class ApprovalLockTest < Redmine::IntegrationTest
 
     assert_response :success
     assert_select '#errorExplanation', /Needs approval first: waiting on Dave Lopper/
-    assert_nil Issue.find(2).approval_round
+    assert_nil ApprovalRound.latest_for(Issue.find(2))
     assert_not_equal 5, Issue.find(2).status_id
   end
 
@@ -200,7 +200,7 @@ class ApprovalLockTest < Redmine::IntegrationTest
 
     assert_response :unprocessable_entity
     assert_includes JSON.parse(response.body)['errors'], 'Needs approval first: waiting on Dave Lopper'
-    assert_nil Issue.find(2).approval_round
+    assert_nil ApprovalRound.latest_for(Issue.find(2))
   end
 
   def test_switch_and_an_unlocked_status_in_one_save_is_fine
@@ -209,7 +209,7 @@ class ApprovalLockTest < Redmine::IntegrationTest
     put '/issues/2', params: { issue: { status_id: 3, approval_requested: '1', approval_approver_ids: %w[3] } }
 
     assert_redirected_to '/issues/2'
-    assert_equal 3, Issue.find(2).approval_round.waiting_on.id
+    assert_equal 3, ApprovalRound.latest_for(Issue.find(2)).waiting_on.id
   end
 
   def test_switch_off_with_a_locked_status_is_fine
@@ -227,7 +227,7 @@ class ApprovalLockTest < Redmine::IntegrationTest
     put '/issues/2', params: { issue: { status_id: 5, approval_requested: '1', approval_approver_ids: %w[2] } }
 
     assert_redirected_to '/issues/2'
-    assert_equal 'approved', Issue.find(2).approval_round.state
+    assert_equal 'approved', ApprovalRound.latest_for(Issue.find(2)).state
   end
 
   def test_new_ticket_in_a_locked_status_with_the_switch_on_is_refused

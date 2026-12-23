@@ -36,5 +36,6 @@ test('13. drag approvers into order: on the new-ticket form, then the people sti
   await panel.moveBefore('Lina Saleh', 'Nadia Farah');
   await panel.expectWaiting('Lina Saleh', 0, 3);
   await expect(panel.root.locator('.approval-chip')).toHaveText([/Lina Saleh/, /Nadia Farah/, /Omar Haddad/]);
+  await sara.locator('.approval-refresh').click();
   await expect(journal(sara, 'Order changed: Lina Saleh → Nadia Farah → Omar Haddad')).toBeVisible();
 });

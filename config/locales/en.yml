@@ -1,4 +1,10 @@
 en:
+  label_approval_settings: Approval settings
+  label_approvals_waiting: Waiting for me
+  label_approvals_requested: Requested by me
+  label_approvals_pending: Pending
+  label_approvals_history: All rounds
+  label_approvals_refresh: Refresh ticket and history
   project_module_approvals: Approvals
   permission_view_approvals: View approvals
   permission_request_approvals: Request approvals

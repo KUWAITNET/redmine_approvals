@@ -4,6 +4,8 @@ module Approvals
   # Every approval action on one issue, done by one user. Each method returns the
   # round and raises Denied (message is shown to the user) on permission or state errors.
   class Flow
+    include JournalWriter
+
     class Denied < StandardError; end
 
     attr_reader :issue, :user
@@ -138,7 +140,7 @@ module Approvals
       ensure_active!
       raise Denied, I18n.t(:error_approvals_not_allowed) unless can_request?
 
-      latest = issue.approval_round
+      latest = ApprovalRound.latest_for(issue)
       raise Denied, I18n.t(:error_approvals_already_pending) if latest&.state == 'pending'
       raise Denied, I18n.t(:error_approvals_closed) unless can_ask?(latest)
 
@@ -183,7 +185,7 @@ module Approvals
     # Round n+1 after a rejection, with the (edited) approver list.
     def ask_again(approver_ids)
       ensure_active!
-      latest = issue.approval_round
+      latest = ApprovalRound.latest_for(issue)
       raise Denied, I18n.t(:error_approvals_not_allowed) unless latest && (requester?(latest) || can_request?)
 
       round = latest.with_lock do
@@ -296,37 +298,7 @@ module Approvals
       end
     end
 
-    # The single journal writer: a note, optionally with attribute changes. Changes are saved
-    # with validation; if that fails the note is saved alone with the reason appended. The issue
-    # may have been loaded before someone else saved it: on a stale save, reload and try once more.
-    # notify: whether Redmine mails its normal "issue updated" for the journal. On for outcomes
-    # (rejected, cancelled, final approval), off for the steps our own targeted mails already cover.
-    def journal!(note, changes = {}, notify: false)
-      write_journal(note, changes, notify)
-    rescue ActiveRecord::StaleObjectError
-      issue.reload
-      write_journal(note, changes, notify)
-    end
-
     private
-
-    def write_journal(note, changes, notify)
-      issue.clear_journal
-      issue.init_journal(user, note).notify = notify
-      if changes.empty?
-        issue.save(validate: false)
-      else
-        issue.assign_attributes(changes)
-        unless issue.save
-          reason = issue.errors.full_messages.to_sentence
-          issue.reload
-          issue.clear_journal
-          issue.init_journal(user, "#{note} (#{reason})").notify = notify
-          issue.save(validate: false)
-        end
-      end
-      issue.clear_journal
-    end
 
     # Closed and archived projects are read-only: no approval write goes through.
     def active?
@@ -346,7 +318,7 @@ module Approvals
       raise Denied, I18n.t(:error_approvals_no_approvers) if users.empty?
 
       round = create_round(latest, users)
-      return issue.approval_round unless round
+      return ApprovalRound.latest_for(issue) unless round
 
       text = I18n.t(:journal_approvals_requested, names: self.class.names_of(users))
       pending = round.approvers.any? { |a| a.state == 'pending' }
@@ -416,7 +388,7 @@ module Approvals
     # Runs the block with the latest round locked and re-read, only while it is pending.
     def with_round
       ensure_active!
-      latest = issue.approval_round
+      latest = ApprovalRound.latest_for(issue)
       raise Denied, I18n.t(:error_approvals_none) unless latest
 
       result = latest.with_lock do

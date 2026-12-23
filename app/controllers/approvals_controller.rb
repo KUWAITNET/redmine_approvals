@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 class ApprovalsController < ApplicationController
-  helper :issues, :journals, :custom_fields, :attachments
+  accept_api_auth :create, :approve, :reject, :ask_again, :swap, :add, :remove, :reorder, :cancel
 
   before_action :find_approval_issue, :authorize
 
@@ -74,12 +74,18 @@ class ApprovalsController < ApplicationController
     render_404
   end
 
-  # Answers with JS that redraws the panel and the history, whatever the action did.
   def render_update(status)
     @issue.reload
-    @journals = @issue.visible_journals_with_index
-    @journals.reverse! if User.current.wants_comments_in_reverse_order?
-    @has_changesets = @issue.changesets.visible.exists?
-    respond_to { |format| format.js { render :update, status: status } }
+    respond_to do |format|
+      format.js { render :update, status: status }
+      format.json do
+        if @error
+          render json: { errors: [@error] }, status: status
+        else
+          round = ApprovalRound.latest_for(@issue)
+          render json: { approval: round.as_json(only: %i[id issue_id state number mode]) }
+        end
+      end
+    end
   end
 end

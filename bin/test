@@ -16,6 +16,8 @@
 # Env for bin/e2e: DOCKER_NAME names the container, DOCKER_NETWORK joins a Docker network,
 # DOCKER_PUBLISH replaces the published port of SERVER=1 (default 127.0.0.1:3000:3000; "none" publishes nothing).
 set -euo pipefail
+ENGINE=docker
+if command -v kiri >/dev/null; then ENGINE=kiri; fi
 
 VER="6.1"
 TEST="${TEST:-}"
@@ -48,11 +50,12 @@ NAME_ARGS=()
 [ -n "${DOCKER_NAME:-}" ] && NAME_ARGS=(--name "${DOCKER_NAME}" -e "RAILS_DEVELOPMENT_HOSTS=${DOCKER_NAME}")
 [ -n "${DOCKER_NETWORK:-}" ] && NAME_ARGS+=(--network "${DOCKER_NETWORK}")
 
-docker run --rm -i \
+"${ENGINE}" run --rm -i \
   ${NAME_ARGS[@]+"${NAME_ARGS[@]}"} \
   ${PORT_ARGS[@]+"${PORT_ARGS[@]}"} \
   -v "${REPO}:/plugin:ro" \
   -v "redmine-approvals-bundle-${VER}:/bundle" \
+  -e "APPROVALS_ISSUE_FORM=${APPROVALS_ISSUE_FORM:-1}" -e "APPROVALS_ISSUE_QUERY=${APPROVALS_ISSUE_QUERY:-1}" \
   -e "RELEASE=${RELEASE}" -e "SHA=${SHA}" -e "TEST=${TEST}" -e "SERVER=${SERVER}" -e "BOOT=${BOOT}" -e "SEED=${SEED}" \
   -e BUNDLE_PATH=/bundle -e BUNDLE_JOBS=4 -e BUNDLE_SILENCE_ROOT_WARNING=1 \
   "ruby:${RUBY}" bash -euo pipefail -s <<'INNER'
@@ -96,18 +99,23 @@ if [ -n "${TEST}" ]; then
 fi
 
 status=0
-[ -n "${BOOT}" ] || bin/rails redmine:plugins:test NAME=approvals || status=$?
+if [ -z "${BOOT}" ]; then
+  bin/rails redmine:plugins:test NAME=approvals || status=$?
+  APPROVALS_ISSUE_FORM=0 APPROVALS_ISSUE_QUERY=0 bin/rails test \
+    plugins/approvals/test/integration/approval_{dashboard,top_menu}_test.rb || status=$?
+fi
 
 # Production boot check: production eager-loads every class (plugin lib/ and app/ included) before
 # the plugin's after_initialize block runs, a load order the test environment never has.
 echo "=== production boot check ==="
-export RAILS_ENV=production SECRET_KEY_BASE=dummy
+export RAILS_ENV=production SECRET_KEY_BASE=dummy APPROVALS_ISSUE_FORM=0 APPROVALS_ISSUE_QUERY=0
 # Start from nothing, as a new server would: the test run left a db/schema.rb that Rails 8.1 loads
 # into a new database, which then collides with the plugin's own migrations.
 rm -f db/schema.rb
 if { bin/rails db:create db:migrate && bin/rails redmine:plugins:migrate; } >/tmp/boot-setup.log 2>&1 &&
    bin/rails runner '
-     abort "plugin patches missing" unless Issue < Approvals::IssuePatch && IssueQuery < Approvals::IssueQueryPatch
+     abort "missing approval validation" unless Issue.validators.grep(Approvals::StatusPolicy).one?
+     abort "unexpected extension" if Issue.method_defined?(:approval_switch) || IssueQuery.method_defined?(:sql_for_approval_waiting_on_field)
      abort "job not loaded" unless defined?(ApprovalsMattermostJob)
      puts :boot_ok'; then
   :

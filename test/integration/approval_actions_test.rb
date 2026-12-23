@@ -690,35 +690,15 @@ class ApprovalActionsTest < Redmine::IntegrationTest
     end
   end
 
-  # The tabbed history (History / Notes / Property changes) is redrawn after a panel action: it
-  # must carry what a full reload carries, or the Notes tab shows nothing.
-  def test_panel_refresh_redraws_the_history_tabs_with_the_new_note
-    as('dlopper') { act(:approve, note: 'Looks fine to me') }
-
-    assert_response :success
-    body = response.body
-    assert_includes body, 'tab-content-history'
-    assert_includes body, 'has-notes'
-    assert_includes body, 'Looks fine to me'
-    assert_includes body, 'id=\\"tab-notes\\"' # the Notes tab itself (the JS string escapes quotes)
-  end
-
-  # innerHTML does not run the inline script core renders to pick the tab (that script also
-  # un-hides the journals), so the refresh applies the tab itself, keeping the one the user was on.
-  def test_panel_refresh_reapplies_the_selected_history_tab
-    as('dlopper') { act(:approve) }
-
-    assert_includes response.body, "querySelector('.tabs a.selected')"
-    assert_includes response.body, 'tab.onclick.call'
-  end
-
-  # The tab links must point at the ticket page, as after a page load: built from this request
-  # they would point at /issues/1/approvals, and core writes the link into the address bar.
-  def test_panel_refresh_tab_links_point_at_the_ticket
-    as('dlopper') { act(:approve, note: 'Looks fine') }
-
-    assert_includes response.body, 'href=\"/issues/1?tab=notes\"'
-    assert_not_includes response.body, '/approvals?tab='
+  def test_panel_refresh_leaves_native_history_to_redmine
+    as('dlopper') do
+      act(:approve, note: 'Looks fine to me')
+      assert_response :success
+      assert_includes response.body, 'approval-refresh'
+      assert_not_includes response.body, 'innerHTML'
+      get '/issues/1'
+      assert_select '#history', /Looks fine to me/
+    end
   end
 
   # edit form switch (R8)
@@ -769,7 +749,7 @@ class ApprovalActionsTest < Redmine::IntegrationTest
     end
 
     assert_response :no_content
-    assert_equal 3, Issue.find(2).approval_round.waiting_on.id
+    assert_equal 3, ApprovalRound.latest_for(Issue.find(2)).waiting_on.id
   end
 
   def test_unticking_is_ignored_for_people_who_cannot_cancel
@@ -803,7 +783,7 @@ class ApprovalActionsTest < Redmine::IntegrationTest
       assert_response :success
     end
 
-    started = Issue.find(2).approval_round
+    started = ApprovalRound.latest_for(Issue.find(2))
     assert_equal [3, 4], started.approvers.map(&:user_id)
     assert_equal 3, started.waiting_on.id
     assert_equal 'Approval requested from Dave Lopper, Robert Hill', Issue.find(2).journals.reorder(:id).last.notes
@@ -817,7 +797,7 @@ class ApprovalActionsTest < Redmine::IntegrationTest
 
     assert_response :success
     assert_select '#errorExplanation', /approver/i
-    assert_nil Issue.find(2).approval_round
+    assert_nil ApprovalRound.latest_for(Issue.find(2))
     assert_not_equal 'Nobody to ask', Issue.find(2).subject
   end
 
@@ -855,7 +835,7 @@ class ApprovalActionsTest < Redmine::IntegrationTest
   end
 
   def round
-    Issue.find(1).approval_round
+    ApprovalRound.latest_for(Issue.find(1))
   end
 
   def notes

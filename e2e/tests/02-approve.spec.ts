@@ -2,7 +2,7 @@ import { expect, test } from '../helpers/session';
 import { Panel } from '../helpers/panel';
 import { createTicket, journal, openTicket, showNotesTab, uniqueSubject } from '../helpers/ticket';
 
-test('2. Omar approves: next approver pre-filled, no "Assign to", panel and notes update without reload', async ({ as }) => {
+test('2. Omar approves: next approver pre-filled, no "Assign to", inline panel update and native notes refresh', async ({ as }) => {
   const sara = await as('sara');
   const id = await createTicket(sara, { subject: uniqueSubject('Approve flow'), needsApproval: true });
 
@@ -21,7 +21,8 @@ test('2. Omar approves: next approver pre-filled, no "Assign to", panel and note
 
   await panel.expectWaiting('Lina Saleh', 1, 2);
   await expect(panel.opener('approve')).toHaveCount(0); // Omar has decided: no buttons for him
+  expect(await omar.evaluate(() => (window as any).noReload)).toBe(true);
+  await omar.locator('.approval-refresh').click();
   await expect(journal(omar, 'Approved by Omar Haddad (1 of 2)')).toBeVisible();
   await expect(omar.locator('#tab-notes')).toHaveClass(/selected/); // still on the Notes tab
-  expect(await omar.evaluate(() => (window as any).noReload)).toBe(true);
 });

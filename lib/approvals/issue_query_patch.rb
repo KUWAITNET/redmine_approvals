@@ -4,6 +4,23 @@ module Approvals
   # The "Waiting for approval from" filter and the "Approval" column of the issue list. The column
   # only shows what #load_rounds put on the issue; no query per row.
   module IssueQueryPatch
+    module Column
+      # Set by the issue list (see IssueQueryPatch.load_rounds) so its column costs no query per row.
+      attr_accessor :listed_approval_round
+
+      # Text of the list's "Approval" column, from the round the list preloaded (no query per row).
+      def approval
+        round = listed_approval_round
+        case round&.state
+        when 'pending'
+          done, total = round.progress
+          "#{I18n.t(:label_approvals_waiting_on, name: Approvals::Flow.names_of(round.waiting_on_users))} · #{done}/#{total}"
+        when 'approved' then I18n.t(:label_approvals_approved)
+        when 'rejected' then I18n.t(:label_approvals_rejected)
+        end
+      end
+    end
+
     FILTER = 'approval_waiting_on'
 
     def issues(options = {})

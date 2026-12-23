@@ -35,7 +35,7 @@ class ApprovalTopMenuTest < Redmine::IntegrationTest
     get href
 
     assert_response :success
-    assert_equal [1], css_select('table.issues tr.issue').map { |tr| tr['id'].delete_prefix('issue-').to_i }
+    assert_equal [1], css_select('table.issues tr.issue').map { |tr| tr['data-issue-id'].to_i }
     assert_select 'table.issues td.approval', count: 1
   end
 

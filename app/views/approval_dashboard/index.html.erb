@@ -1,0 +1,19 @@
+<% html_title l(:label_approvals) %>
+<h2><%= l(@project ? :label_approvals : :label_approvals_mine) %></h2>
+<% path = @project ? project_approvals_path(@project) : approvals_path %>
+<div class="tabs">
+  <ul>
+    <% Approvals::MyApprovals::TABS.each do |tab| %>
+      <li><%= link_to l("label_approvals_#{tab}"), "#{path}?#{ {tab: tab, q: @search}.to_query }",
+                      class: ('selected' if @tab == tab) %></li>
+    <% end %>
+  </ul>
+</div>
+<%= form_tag path, method: :get do %>
+  <%= hidden_field_tag :tab, @tab %>
+  <%= label_tag :q, l(:field_subject) %>
+  <%= search_field_tag :q, @search, maxlength: 120 %>
+  <%= submit_tag l(:button_apply), name: nil %>
+<% end %>
+<%= render partial: 'approval_dashboard/list', locals: { rounds: @rounds } %>
+<span class="pagination"><%= pagination_links_full @pages %></span>

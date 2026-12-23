@@ -2,14 +2,14 @@ import { expect, test } from '../helpers/session';
 import { Panel } from '../helpers/panel';
 import { createTicket, uniqueSubject } from '../helpers/ticket';
 
-test('15. a ticket with no approval shows no box, only a plain "Ask for approval" link in the top row', async ({ as }) => {
+test('15. a ticket with no approval shows no box, only a plain "Ask for approval" link in the approval widget', async ({ as }) => {
   const sara = await as('sara');
   await createTicket(sara, { subject: uniqueSubject('Ask link') });
   const panel = new Panel(sara);
 
   await expect(panel.root).toBeHidden();
   await expect(panel.askLink()).toHaveText('Ask for approval');
-  await expect(sara.locator('#content > .contextual a.approval-ask-link + .drdn')).toHaveCount(1); // before "..."
+  await expect(sara.locator('#approval-widget a.approval-ask-link')).toHaveCount(1);
 
   // the link opens the box with the picker, and closes it again
   await panel.askLink().click();

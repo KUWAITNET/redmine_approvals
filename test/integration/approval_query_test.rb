@@ -139,7 +139,7 @@ class ApprovalQueryTest < Redmine::IntegrationTest
     assert_select '#block-approvals_waiting h3', text: /Waiting for my approval/
     assert_select '#block-approvals_waiting a[href=?]', '/issues/1'
     assert_select '#block-approvals_waiting a[href=?]', '/issues/2', false
-    assert_select '#block-approvals_waiting h3 a[href*=?]', 'approval_waiting_on'
+    assert_select '#block-approvals_waiting h3 a[href=?]', '/approvals'
   end
 
   # Counted on a warm request: the first one after login does one-off lookups (settings, roles, ...).

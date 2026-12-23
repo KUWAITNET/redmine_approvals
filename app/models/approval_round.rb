@@ -11,6 +11,10 @@ class ApprovalRound < ApplicationRecord
   validates :state, inclusion: { in: STATES }
   validates :mode, inclusion: { in: ApprovalProjectSetting::MODES }
 
+  def self.latest_for(issue)
+    where(issue_id: issue.id).order(number: :desc).first if issue.persisted?
+  end
+
   # The project's approval order when the round started (never changes afterwards).
   def parallel?
     mode == 'parallel'

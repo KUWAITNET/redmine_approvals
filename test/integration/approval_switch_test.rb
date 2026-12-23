@@ -174,7 +174,7 @@ class ApprovalSwitchTest < Redmine::IntegrationTest
   private
 
   def round
-    Issue.find(2).approval_round
+    ApprovalRound.latest_for(Issue.find(2))
   end
 
   def seen_value

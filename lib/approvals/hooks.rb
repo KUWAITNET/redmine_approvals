@@ -3,7 +3,7 @@
 module Approvals
   class Hooks < Redmine::Hook::ViewListener
     render_on :view_issues_show_details_bottom, partial: 'approvals/panel'
-    render_on :view_issues_form_details_bottom, partial: 'approvals/form_switch'
+    render_on :view_issues_form_details_bottom, partial: 'approvals/form_switch' if Approvals::FORM
 
     ISSUE_ACTIONS = %w[show new create edit update].freeze
 

@@ -6,7 +6,7 @@
   <div id="approval-switch" class="approval-switch">
   <%
     flow = local_assigns[:flow] || Approvals::Flow.new(issue, User.current)
-    round = issue.new_record? ? nil : issue.approval_round
+    round = issue.new_record? ? nil : ApprovalRound.latest_for(issue)
     can_cancel = flow.can_cancel?(round)
     can_ask = flow.can_ask?(round)
   %>

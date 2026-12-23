@@ -24,7 +24,7 @@ class ApprovalStartTest < Redmine::IntegrationTest
     end
 
     issue = Issue.order(:id).last
-    round = issue.approval_round
+    round = ApprovalRound.latest_for(issue)
     assert_equal [2, 3], round.approvers.map(&:user_id)
     assert_equal 'approved', round.approvers.first.state
     assert_equal 3, round.waiting_on.id
@@ -38,7 +38,7 @@ class ApprovalStartTest < Redmine::IntegrationTest
 
     post_new_ticket('approval_requested' => '0', 'approval_approver_ids' => ['2', '3'])
 
-    assert_nil Issue.order(:id).last.approval_round
+    assert_nil ApprovalRound.latest_for(Issue.order(:id).last)
   end
 
   def test_new_ticket_switch_without_approvers_is_refused
@@ -73,7 +73,7 @@ class ApprovalStartTest < Redmine::IntegrationTest
       post_new_ticket('approval_requested' => '1', 'approval_approver_ids' => ['3'], 'is_private' => '1')
     end
 
-    assert_equal 3, Issue.order(:id).last.approval_round.waiting_on.id
+    assert_equal 3, ApprovalRound.latest_for(Issue.order(:id).last).waiting_on.id
   end
 
   def test_new_private_ticket_form_does_not_offer_people_who_cannot_see_it
@@ -91,7 +91,7 @@ class ApprovalStartTest < Redmine::IntegrationTest
 
     post_new_ticket('approval_requested' => '1', 'approval_approver_ids' => ['3'])
 
-    assert_nil Issue.order(:id).last.approval_round
+    assert_nil ApprovalRound.latest_for(Issue.order(:id).last)
   end
 
   def test_form_shows_switch_on_by_default
@@ -156,7 +156,7 @@ class ApprovalStartTest < Redmine::IntegrationTest
     assert_response :success
     assert_equal 'text/javascript', response.media_type
     assert_includes response.body, 'approval-panel'
-    round = Issue.find(1).approval_round
+    round = ApprovalRound.latest_for(Issue.find(1))
     assert_equal 3, round.waiting_on.id
     assert_equal [0, 1], round.progress
     assert_equal 'Approval requested from Dave Lopper', Issue.find(1).journals.reorder(:id).last.notes
@@ -169,7 +169,7 @@ class ApprovalStartTest < Redmine::IntegrationTest
 
     ask(1, ['2'])
 
-    round = Issue.find(1).approval_round
+    round = ApprovalRound.latest_for(Issue.find(1))
     assert_equal 'approved', round.state
     notes = Issue.find(1).journals.reorder(:id).map(&:notes)
     assert_equal ['Approval requested from John Smith', 'Approved by John Smith (1 of 1)'], notes.last(2)
@@ -181,7 +181,7 @@ class ApprovalStartTest < Redmine::IntegrationTest
     # 3 twice, admin (not a project member), 5 (locked), junk, and a nested value
     ask(1, ['3', '3', '1', '5', 'x', '0', ''])
 
-    assert_equal [3], Issue.find(1).approval_round.approvers.map(&:user_id)
+    assert_equal [3], ApprovalRound.latest_for(Issue.find(1)).approvers.map(&:user_id)
   end
 
   def test_ask_with_nobody_valid_is_refused
@@ -191,7 +191,7 @@ class ApprovalStartTest < Redmine::IntegrationTest
 
     assert_response :unprocessable_entity
     assert_includes response.body, 'Pick at least one approver'
-    assert_nil Issue.find(1).approval_round
+    assert_nil ApprovalRound.latest_for(Issue.find(1))
   end
 
   def test_ask_while_pending_is_refused
@@ -207,7 +207,7 @@ class ApprovalStartTest < Redmine::IntegrationTest
   def test_ask_after_approval_is_refused
     log_user('jsmith', 'jsmith')
     ask(1, ['2'])
-    assert_equal 'approved', Issue.find(1).approval_round.state
+    assert_equal 'approved', ApprovalRound.latest_for(Issue.find(1)).state
 
     ask(1, ['3'])
 
@@ -219,13 +219,13 @@ class ApprovalStartTest < Redmine::IntegrationTest
   def test_ask_after_rejection_is_refused
     log_user('jsmith', 'jsmith')
     ask(1, ['3'])
-    Issue.find(1).approval_round.update!(state: 'rejected')
+    ApprovalRound.latest_for(Issue.find(1)).update!(state: 'rejected')
 
     ask(1, ['3'])
 
     assert_response :unprocessable_entity
     assert_equal 1, Issue.find(1).approval_rounds.count
-    assert_equal 'rejected', Issue.find(1).approval_round.state
+    assert_equal 'rejected', ApprovalRound.latest_for(Issue.find(1)).state
   end
 
   def test_ask_without_permission_is_forbidden
@@ -234,13 +234,13 @@ class ApprovalStartTest < Redmine::IntegrationTest
     ask(1, ['3'])
 
     assert_response :forbidden
-    assert_nil Issue.find(1).approval_round
+    assert_nil ApprovalRound.latest_for(Issue.find(1))
   end
 
   def test_second_round_gets_the_next_number
     log_user('jsmith', 'jsmith')
     ask(1, ['3'])
-    Issue.find(1).approval_round.update!(state: 'cancelled')
+    ApprovalRound.latest_for(Issue.find(1)).update!(state: 'cancelled')
 
     ask(1, ['3'])
 
@@ -319,15 +319,15 @@ class ApprovalStartTest < Redmine::IntegrationTest
   end
 
   # No round: the box is drawn hidden with its picker open, and the plain "Ask for approval" link
-  # that opens it waits in a template (approvals.js puts it in the ticket's top action row).
+  # that opens it stays inside the plugin widget.
   def test_no_round_hides_the_box_and_offers_the_top_link
     log_user('jsmith', 'jsmith')
 
     get '/issues/1'
 
     assert_select '#approval-panel[hidden]'
-    assert_select '#approval-panel template.approval-ask-template', 1
-    assert_includes css_select('#approval-panel template.approval-ask-template').first.to_html, 'Ask for approval'
+    assert_select '#approval-widget a.approval-ask-link', 1
+    assert_includes css_select('#approval-widget a.approval-ask-link').first.to_html, 'Ask for approval'
     assert_select '#approval-panel button[data-approval-open=ask]', 0
     assert_select '#approval-panel form[data-remote=true][data-action=ask][action=?]', '/issues/1/approvals'
     assert_select '#approval-panel form[data-action=ask][hidden]', 0
@@ -339,15 +339,15 @@ class ApprovalStartTest < Redmine::IntegrationTest
     ask(1, ['3'])
 
     %w[pending rejected cancelled approved].each do |state|
-      Issue.find(1).approval_round.update_column(:state, state)
+      ApprovalRound.latest_for(Issue.find(1)).update_column(:state, state)
       get '/issues/1'
 
       assert_select '#approval-panel[hidden]', 0, state
       assert_select '#approval-panel', 1, state
-      assert_select '#approval-panel template.approval-ask-template', 0, state
+      assert_select '#approval-widget a.approval-ask-link', 0, state
     end
     assert_select '#approval-panel button[data-approval-open=ask]', 0 # approved: nothing to ask
-    Issue.find(1).approval_round.update_column(:state, 'cancelled')
+    ApprovalRound.latest_for(Issue.find(1)).update_column(:state, 'cancelled')
     get '/issues/1'
     assert_select '#approval-panel button[data-approval-open=ask]', text: 'Ask for approval'
   end
@@ -359,8 +359,8 @@ class ApprovalStartTest < Redmine::IntegrationTest
     ask(1, ['3'])
 
     assert_response :success
-    assert_includes response.body, 'placeAskLink'
-    assert_not_includes response.body, 'approval-ask-template'
+    assert_includes response.body, 'approval-refresh'
+    assert_not_includes response.body, 'approval-ask-link'
     assert_no_match(/id=\\?"approval-panel\\?"[^>]*hidden/, response.body)
   end
 
@@ -372,7 +372,7 @@ class ApprovalStartTest < Redmine::IntegrationTest
 
     assert_response :unprocessable_entity
     assert_includes response.body, 'Pick at least one approver'
-    assert_includes response.body, 'approval-ask-template'
+    assert_includes response.body, 'approval-ask-link'
     assert_no_match(/id=\\?"approval-panel\\?"[^>]*hidden/, response.body)
   end
 

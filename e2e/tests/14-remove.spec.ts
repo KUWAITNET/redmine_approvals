@@ -13,6 +13,7 @@ test('14. the requester removes people still waiting with the x on their chip, d
 
   await panel.remove('Omar Haddad');
   await panel.expectWaiting('Lina Saleh, Nadia Farah', 0, 2);
+  await sara.locator('.approval-refresh').click();
   await expect(journal(sara, 'Removed Omar Haddad as approver')).toBeVisible();
 
   // the x of somebody else switches the person and keeps the box open

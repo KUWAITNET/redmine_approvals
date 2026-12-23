@@ -1,0 +1,29 @@
+<% if rounds.empty? %>
+  <p class="nodata"><%= l(:label_no_data) %></p>
+<% else %>
+  <div class="autoscroll">
+    <table class="list issues">
+      <thead><tr>
+        <% %i[field_project field_subject label_approvals_requester label_approvals_title field_updated_on].each do |key| %>
+          <th scope="col"><%= l(key) %></th>
+        <% end %>
+      </tr></thead>
+      <tbody>
+        <% rounds.each do |round| %>
+          <% issue = round.issue %>
+          <tr class="issue" data-issue-id="<%= issue.id %>">
+            <td><%= link_to_project issue.project %></td>
+            <td class="subject"><%= link_to "##{issue.id}", issue_path(issue) %> <%= link_to issue.subject, issue_path(issue) %></td>
+            <td><%= Approvals::Flow.name_of(round.requester) %></td>
+            <td class="approval">
+              <%= l(:label_approvals_round, number: round.number) %> ·
+              <%= round.state == 'pending' ? l(:label_approvals_waiting_on, name: Approvals::Flow.names_of(round.waiting_on_users)) : l("label_approvals_#{round.state}") %>
+              · <%= round.progress.join('/') %>
+            </td>
+            <td><%= format_time round.updated_at %></td>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+  </div>
+<% end %>

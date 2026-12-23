@@ -382,7 +382,7 @@ class ApprovalParallelTest < Redmine::IntegrationTest
     Role.find(1).add_permission!(:manage_approvals)
     log_user('jsmith', 'jsmith')
 
-    get '/projects/ecookbook/settings/approvals'
+    get '/projects/ecookbook/approval_settings'
     assert_select 'input[type=radio][name=approval_mode][value=parallel][checked]'
     assert_select 'input[type=radio][name=approval_mode][value=sequential]:not([checked])'
     assert_select 'label', text: /One at a time \(in list order\)/
@@ -390,7 +390,7 @@ class ApprovalParallelTest < Redmine::IntegrationTest
 
     patch '/projects/ecookbook/approval_settings', params: { approval_mode: 'sequential' }
     assert_equal 'sequential', ApprovalProjectSetting.for(Project.find(1)).approval_mode
-    get '/projects/ecookbook/settings/approvals'
+    get '/projects/ecookbook/approval_settings'
     assert_select 'input[type=radio][name=approval_mode][value=sequential][checked]'
 
     patch '/projects/ecookbook/approval_settings', params: { approval_mode: 'parallel' }
@@ -429,7 +429,7 @@ class ApprovalParallelTest < Redmine::IntegrationTest
   end
 
   def round
-    Issue.find(1).approval_round
+    ApprovalRound.latest_for(Issue.find(1))
   end
 
   def notes

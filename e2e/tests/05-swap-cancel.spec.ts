@@ -12,10 +12,12 @@ test('5. the requester swaps Lina for Nadia, then cancels', async ({ as }) => {
   await panel.expectWaiting('Omar Haddad', 0, 2);
   await expect(panel.root.locator('.approval-people')).toContainText('Nadia Farah');
   await expect(panel.root.locator('.approval-people')).not.toContainText('Lina Saleh');
+  await sara.locator('.approval-refresh').click();
   await expect(journal(sara, 'Swapped Lina Saleh → Nadia Farah')).toBeVisible();
 
   await panel.cancel();
   await expect(panel.root).toContainText('Cancelled');
   await expect(panel.opener('approve')).toHaveCount(0);
+  await sara.locator('.approval-refresh').click();
   await expect(journal(sara, 'Approval cancelled')).toBeVisible();
 });

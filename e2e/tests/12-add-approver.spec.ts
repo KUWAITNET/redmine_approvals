@@ -12,11 +12,13 @@ test('12. the requester adds Nadia to a waiting approval, then adds herself and 
 
   await panel.add('Nadia Farah');
   await panel.expectWaiting('Omar Haddad, Lina Saleh, Nadia Farah', 0, 3);
+  await sara.locator('.approval-refresh').click();
   await expect(journal(sara, 'Added Nadia Farah as approver')).toBeVisible();
 
   // the requester in the list counts as approved, and the history says so; she gets no Approve button
   await panel.add('Sara Khan');
   await panel.expectWaiting('Omar Haddad, Lina Saleh, Nadia Farah', 1, 4);
+  await sara.locator('.approval-refresh').click();
   await expect(journal(sara, 'Approved by Sara Khan as requester (1 of 4)')).toBeVisible();
   await expect(panel.opener('approve')).toHaveCount(0);
   await expect(panel.opener('add')).toHaveCount(1); // Karim can still be added

@@ -33,21 +33,21 @@ class ApprovalCandidatesTest < Redmine::IntegrationTest
 
     assert_response :unprocessable_entity
     assert_includes response.body, 'Pick at least one approver'
-    assert_nil Issue.find(1).approval_round
+    assert_nil ApprovalRound.latest_for(Issue.find(1))
   end
 
   def test_member_with_view_approvals_is_offered_and_can_act
     Role.find(2).add_permission!(:view_approvals)
     log_user('jsmith', 'jsmith')
     post '/issues/1/approvals', params: { approver_ids: %w[3] }, xhr: true
-    assert_equal 3, Issue.find(1).approval_round.waiting_on.id
+    assert_equal 3, ApprovalRound.latest_for(Issue.find(1)).waiting_on.id
 
     post '/logout'
     log_user('dlopper', 'foo')
     post '/issues/1/approvals/approve', xhr: true
 
     assert_response :success
-    assert_equal 'approved', Issue.find(1).approval_round.state
+    assert_equal 'approved', ApprovalRound.latest_for(Issue.find(1)).state
   end
 
   def test_swap_refuses_someone_without_view_approvals
@@ -60,7 +60,7 @@ class ApprovalCandidatesTest < Redmine::IntegrationTest
     post '/issues/1/approvals/swap', params: { old_id: 3, new_id: 4 }, xhr: true
 
     assert_response :unprocessable_entity
-    assert_equal 3, Issue.find(1).approval_round.waiting_on.id
+    assert_equal 3, ApprovalRound.latest_for(Issue.find(1)).waiting_on.id
   end
 
   def test_member_through_a_group_is_offered_and_can_act
@@ -76,14 +76,14 @@ class ApprovalCandidatesTest < Redmine::IntegrationTest
     assert_select '#approval-panel form[data-action=ask] .approval-add option[value="4"]', 1
 
     post '/issues/1/approvals', params: { approver_ids: %w[4] }, xhr: true
-    assert_equal 4, Issue.find(1).approval_round.waiting_on.id
+    assert_equal 4, ApprovalRound.latest_for(Issue.find(1)).waiting_on.id
 
     post '/logout'
     log_user('rhill', 'group-pass-123')
     post '/issues/1/approvals/approve', xhr: true
 
     assert_response :success
-    assert_equal 'approved', Issue.find(1).approval_round.state
+    assert_equal 'approved', ApprovalRound.latest_for(Issue.find(1)).state
   end
 
   def test_who_cannot_see_a_private_ticket_is_not_offered
@@ -96,7 +96,7 @@ class ApprovalCandidatesTest < Redmine::IntegrationTest
 
     post '/issues/1/approvals', params: { approver_ids: %w[3] }, xhr: true
     assert_response :unprocessable_entity
-    assert_nil Issue.find(1).approval_round
+    assert_nil ApprovalRound.latest_for(Issue.find(1))
   end
 
   def test_the_same_person_is_offered_on_a_public_ticket
