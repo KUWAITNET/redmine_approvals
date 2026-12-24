@@ -533,7 +533,142 @@ class ApprovalNotifyTest < Redmine::IntegrationTest
     end
   end
 
+  def test_hourly_reminders_wait_a_full_hour_between_attempts
+    freeze_time do
+      as('dlopper') { post '/approvals/reminders', params: { hours: '1' } }
+      assert_redirected_to '/approvals'
+      as('jsmith') { ask }
+      @posts.clear
+      travel 59.minutes
+      ApprovalReminder.run
+      assert_empty @posts
+      travel 1.minute
+      ApprovalReminder.run
+      assert_equal ['dlopper@somenet.foo'], @posts.map(&:first)
+      travel 59.minutes
+      ApprovalReminder.run
+      assert_equal 1, @posts.size
+      travel 1.minute
+      ApprovalReminder.run
+      assert_equal 2, @posts.size
+    end
+  end
+
+  def test_personal_reminders_wait_for_turn_and_do_not_repeat
+    as('dlopper') do
+      post '/approvals/reminders', params: { hours: '4', user_id: 4 }
+      assert_redirected_to '/approvals'
+      get '/approvals'
+      assert_select 'select#hours option[selected][value="4"]'
+      post '/approvals/reminders', params: { hours: '5' }
+      assert_response :not_found
+    end
+    assert_equal 4, ApprovalReminder.find_by!(user_id: 3).hours
+    assert_nil ApprovalReminder.find_by(user_id: 4)
+    ApprovalReminder.create!(user_id: 4, hours: 4)
+    as('jsmith') { ask }
+    @posts.clear
+    ActionMailer::Base.deliveries.clear
+    travel 3.hours
+    ApprovalReminder.run
+    assert_empty @posts
+    travel 2.hours
+    2.times { ApprovalReminder.run }
+    assert_equal ['dlopper@somenet.foo'], @posts.map(&:first)
+    assert_match /Reminder/, approval_mails.first.subject
+    as('dlopper') { act(:approve) }
+    @posts.clear
+    ApprovalReminder.run
+    assert_empty @posts
+    travel 5.hours
+    ApprovalReminder.run
+    assert_equal ['rhill@somenet.foo'], @posts.map(&:first)
+    as('rhill') { act(:approve) }
+    @posts.clear
+    travel 5.hours
+    ApprovalReminder.run
+    assert_empty @posts
+  end
+
+  def test_bot_approve_checks_identity_context_and_replay
+    payload = button('approve')
+    post '/approvals/mattermost', params: payload.merge(user_id: 'other'), as: :json
+    assert_response :forbidden
+    post '/approvals/mattermost', params: payload.merge(context: { approval_token: 'bad' }), as: :json
+    assert_response :forbidden
+    post '/approvals/mattermost', params: payload, as: :json
+    assert_response :success
+    assert_equal 4, ApprovalRound.latest_for_id(1).waiting_on.id
+    assert_equal 3, Issue.find(1).journals.order(:id).last.user_id
+    post '/approvals/mattermost', params: payload, as: :json
+    assert_response :forbidden
+  end
+
+  def test_bot_rejection_dialog_requires_reason
+    payload = button('reject')
+    post '/approvals/mattermost', params: payload, as: :json
+    assert_response :success
+    assert_equal 'trigger', @mm_dialog[:trigger_id]
+    submission = payload.except(:context).merge(type: 'dialog_submission', state: @mm_dialog.dig(:dialog, :state))
+    post '/approvals/mattermost', params: submission.merge(submission: { reason: ' ' }), as: :json
+    assert JSON.parse(response.body).dig('errors', 'reason')
+    assert_equal 'pending', ApprovalRound.latest_for_id(1).state
+    post '/approvals/mattermost', params: submission.merge(submission: { reason: 'Needs tests' }), as: :json
+    assert_response :success
+    assert_equal 'rejected', ApprovalRound.latest_for_id(1).state
+    assert_equal 'Needs tests', ApprovalRound.latest_for_id(1).approvers.find_by!(user_id: 3).reason
+  end
+
+  def test_bot_rechecks_current_permissions_and_expiry
+    payload = button('approve')
+    Project.find(1).disable_module!('approvals')
+    post '/approvals/mattermost', params: payload, as: :json
+    assert_response :forbidden
+    Project.find(1).enable_module!('approvals')
+    travel 8.days
+    post '/approvals/mattermost', params: payload, as: :json
+    assert_response :forbidden
+    assert_equal 3, ApprovalRound.latest_for_id(1).waiting_on.id
+  end
+
+  def test_parallel_reminders_follow_individual_preferences
+    enable_approvals(Project.find(1), mode: 'parallel')
+    policy = ApprovalReminder.create!(user_id: 3, hours: 4)
+    ApprovalReminder.create!(user_id: 4, hours: 24)
+    as('jsmith') { ask }
+    @posts.clear
+    travel 5.hours
+    ApprovalReminder.run
+    assert_equal ['dlopper@somenet.foo'], @posts.map(&:first)
+    policy.update!(hours: 0)
+    @posts.clear
+    travel 20.hours
+    ApprovalReminder.run
+    assert_equal ['rhill@somenet.foo'], @posts.map(&:first)
+  end
+
+  def test_old_buttons_do_not_decide_a_new_round
+    payload = button('approve')
+    as('dlopper') { act(:reject, reason: 'Change it') }
+    as('jsmith') { act(:ask_again, approver_ids: %w[3 4]) }
+    assert_equal 2, ApprovalRound.latest_for_id(1).number
+    post '/approvals/mattermost', params: payload, as: :json
+    assert_response :forbidden
+    assert_equal 3, ApprovalRound.latest_for_id(1).waiting_on.id
+  end
+
   private
+
+  def button(name)
+    Setting.protocol = 'https'
+    Setting.plugin_approvals = Setting.plugin_approvals.merge('mattermost_actions' => '1')
+    as('jsmith') { ask }
+    actions = @mm_post.dig(:props, :attachments, 0, :actions)
+    integration = actions.find { |a| a[:id] == name }[:integration]
+    assert_match %r{https://.*/approvals/mattermost}, integration[:url]
+    { user_id: 'mm-dlopper@somenet.foo', channel_id: @mm_post[:channel_id],
+      trigger_id: 'trigger', context: integration[:context] }
+  end
 
   def capture_log
     out = StringIO.new

@@ -9,7 +9,7 @@ class ApprovalsMattermostJob < ApplicationJob
   # on enqueue and perform.
   self.log_arguments = false
 
-  def perform(user_id, text)
-    Approvals::Mattermost.post_dm(user_id, text)
+  def perform(user_id, text, row_id = nil)
+    Approvals::Mattermost.post_dm(user_id, text, row_id)
   end
 end

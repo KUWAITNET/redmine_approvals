@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 
 Rails.application.routes.draw do
+  post 'approvals/mattermost', to: 'approval_mattermost#create', as: :approval_mattermost
+  post 'approvals/reminders', to: 'approval_dashboard#reminders', as: :approval_reminders
   post 'approvals/views', to: 'approval_dashboard#save_view', as: :approval_views
   delete 'approvals/views/:id', to: 'approval_dashboard#delete_view', as: :approval_view
   get 'approvals', to: 'approval_dashboard#index', as: :approvals

@@ -41,7 +41,8 @@ module Approvals
       users.map { |u| name_of(u) }.join(', ')
     end
 
-    def initialize(issue, user)
+    def initialize(issue, user, expected_row: nil)
+      @expected_row = expected_row
       @issue = issue
       @user = user
       @events = []
@@ -394,6 +395,10 @@ module Approvals
       result = latest.with_lock do
         raise Denied, I18n.t(:error_approvals_not_waiting) unless latest.state == 'pending'
 
+        if @expected_row
+          row = latest.waiting_rows.find { |r| r.id == @expected_row }
+          raise Denied, I18n.t(:error_approval_mm_invalid) unless row&.actionable_by?(user)
+        end
         yield latest
       end
       notify!

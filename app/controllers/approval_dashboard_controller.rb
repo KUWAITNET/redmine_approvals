@@ -18,6 +18,16 @@ class ApprovalDashboardController < ApplicationController
     render_404
   end
 
+  def reminders
+    hours = params[:hours].to_s
+    return render_404 unless ApprovalReminder::INTERVALS.keys.map(&:to_s).include?(hours)
+
+    policy = ApprovalReminder.find_or_initialize_by(user: User.current)
+    policy.update!(hours: hours.to_i)
+    flash[:notice] = l(:notice_successful_update)
+    redirect_to approvals_path
+  end
+
   def save_view
     views = ApprovalView.mine(@project)
     view = views.find_or_initialize_by(name: params[:name].to_s.strip)

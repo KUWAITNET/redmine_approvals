@@ -111,7 +111,16 @@ Approve and Reject need no permission: only the approver themself can approve or
 - A cancel also sends Redmine's own "issue updated" mail, so an approver who watches the ticket or is its assignee gets both.
 - Email uses Redmine's mail settings (a Mailer subclass). The outcome journals also trigger Redmine's own "issue updated" mail (see Ticket history).
 - Approvers are not added as watchers, and Redmine 7's native webhooks are not used (the plugin must also run on 6.1).
-- No automatic reminders in v1.
+
+### Personal reminders
+
+In **My approvals → Approval reminders**, choose Off (default), every 1, 2, 4, 6, 8 or 12 hours, daily, every 2 or 3 days, or weekly. This applies across projects. The first reminder is due one interval after opting in, changing frequency, or receiving a new turn, whichever happened last. Reminders use email and configured Mattermost DMs. They stop when the ticket no longer needs your decision or you lose access. Disabling reminders leaves ordinary notifications on.
+
+After migrating, schedule this command from the Redmine directory as the Redmine user, for example every 15 minutes using cron:
+
+    RAILS_ENV=production bundle exec rake approvals:reminders
+
+Delivery is attempted on the first scheduled run at or after the interval. For example, with checks every quarter hour, a turn starting at 09:07 with hourly reminders is first due at 10:07 and gets its first reminder at 10:15. Missed intervals do not generate a backlog. A failed delivery waits until the next interval.
 
 ### Mattermost
 
@@ -120,9 +129,19 @@ Approve and Reject need no permission: only the approver themself can approve or
 - The token file holds the token on its first line and, recommended, the server address on a second line. With the second line, the token is only ever sent to that address: someone who can change the plugin settings (any Redmine admin) cannot point the address at their own host to collect the token. A mismatch turns DMs off and logs `approvals: mattermost token file is for another server than the address setting`. The second line must match the setting exactly (a trailing `/` is ignored, letter case is not), and a file with more than two non-empty lines is refused as not a token. Without the second line, a warning `approvals: mattermost token file has no server line` is logged once a day.
 - DMs are off, and email still goes out, when the address is empty or not `https://` (plain http only for this machine), or the file is missing, not a plain file, larger than 200 bytes, or does not hold a Mattermost token (26 lowercase letters and digits). The last check keeps the settings page from being used to send some other server file to another host; it is logged as `approvals: mattermost token file is not a token`, without the content.
 - The address may include a path (`https://example.com/mattermost`).
-- A DM is four API calls: the user by email, the bot itself (both cached for a day), the bot-to-person DM channel, then the post. A user with no Mattermost account (404) is skipped and logged as `approvals: mattermost no mattermost user for user <id>`.
-- DMs are sent by a background job (`ApprovalsMattermostJob`, Redmine's default in-process queue), so a slow or dead Mattermost never holds up a page. The job gets only the user id and the text; its arguments are kept out of the log.
+- A standard DM is four API calls: the user by email, the bot itself (both cached for a day), the bot-to-person DM channel, then the post. A user with no Mattermost account (404) is skipped and logged as `approvals: mattermost no mattermost user for user <id>`.
+- DMs are sent by a background job (`ApprovalsMattermostJob`, Redmine's default in-process queue), so a slow or dead Mattermost never holds up a page. The job receives the user ID, text and optional approver row ID. Job arguments stay out of the log. Interactive messages refresh the account lookup on delivery and again on each action.
 - A failed delivery is logged and never blocks the approval: `approvals: mattermost <step> http <code>` for a bad answer (step is `user`, `me`, `direct` or `post`), `approvals: mattermost delivery failed (Class: message)` otherwise, with the token blanked out.
+
+#### How the Mattermost buttons work
+
+When enabled, the bot sends [interactive messages](https://docs.mattermost.com/developers/integrate/plugins/interactive-messages) to the current approver in sequential mode or each pending approver in parallel mode. Each button carries its own encrypted, authenticated action token in the integration context. It expires after seven days. The bot access token stays on the Redmine server.
+
+Clicking a button makes the Mattermost server POST JSON to Redmine at `/approvals/mattermost`. The user does not need a browser session. Redmine verifies the action token, configured server, DM channel, Mattermost user ID, matching email and current Redmine access. It checks the expected approver row again under a lock on the latest round before recording a decision.
+
+- **Approve** records the user's approval immediately, keeps the order and assignee, and writes to ticket history. The response asks Mattermost to replace the clicked message with the ticket URL and “Approved”. This confirms the individual decision. Other approvals may still be pending.
+- **Reject** uses the click's trigger ID to open a [Mattermost dialog](https://docs.mattermost.com/developers/integrate/plugins/interactive-dialogs) via `/api/v4/actions/dialogs/open`. Submitting the required reason sends another POST to the same Redmine endpoint with a separate token valid for ten minutes. Redmine repeats the checks, rejects the round, journals the reason and notifies the requester. Closing the dialog leaves the request pending.
+- The original rejection message and other reminder messages can still show buttons. Redmine refuses stale or unauthorized actions with HTTP 403. Open the ticket link to see the current state.
 
 ## Install
 
@@ -131,16 +150,16 @@ Needs Redmine 6.1 or newer. No extra gems.
 1. Put the plugin in `plugins/approvals` in the Redmine directory (the folder name must be `approvals`), owned by the user Redmine runs as:
 
        cd /path/to/redmine/plugins
-       git clone https://github.com/KUWAITNET/redmine_approvals.git approvals
+       git clone --branch v2.2.0 https://github.com/KUWAITNET/redmine_approvals.git approvals
 
-   For a reproducible installation, check out a tested commit before restarting.
+   For an existing installation, fetch tags and check out `v2.2.0` before migrating.
 
 2. Create the tables (as that user, in the Redmine directory):
 
        RAILS_ENV=production bundle exec rake redmine:plugins:migrate NAME=approvals
 
 3. Restart Redmine. The plugin's assets are built at the first start, which takes a few seconds longer.
-4. Check Administration > Plugins lists "Approvals 2.1.0".
+4. Check Administration > Plugins lists "Approvals 2.2.0".
 
 Nothing changes for users until the module is enabled on a project.
 
@@ -157,6 +176,8 @@ Nothing changes for users until the module is enabled on a project.
 
    3. Administration > Plugins > Approvals > Configure: set "Mattermost address" (the same address as in the file) and "Token file" (the path above). No restart needed.
    4. Make sure every Redmine user has the same email in Mattermost.
+   5. Optional: set Redmine’s host name and protocol to its public HTTPS address. Allow your trusted Mattermost server to POST JSON to `/approvals/mattermost` under that address. Enable **Allow decisions in Mattermost** on the plugin settings page. Leave this off for notification-only DMs. Protect callback bodies from access logs and only use a trusted Mattermost server.
+   6. New requests and reminders for the current approver include **Approve** and **Reject**. Approval keeps the existing order and assignee. Rejection opens a required reason dialog. Both record the decision in Redmine as that approver. Buttons expire after seven days and the dialog after ten minutes. Old buttons cannot decide another round. Use the ticket link for more options or expired actions.
 3. **Roles.** Administration > Roles and permissions, section "Approvals": give `view_approvals` wherever "View issues" is on, `request_approvals` to people who raise tickets, `manage_approvals` to project managers (see Permissions). Roles get none of these automatically.
 4. **Projects.** Per project: Settings > Modules, tick "Approvals"; then open **Approval settings** in the project menu: default approvers, locked statuses, optional status on full approval, approval order (see Rules). Subprojects use the nearest ancestor's settings unless they have their own.
 5. **Try it.** On a ticket, "Ask for approval" (under the ticket details), pick yourself and one colleague; check the colleague gets the email and DM, approves, and the ticket history shows both steps. If no DM arrives, look for `approvals: mattermost` in `log/production.log`.

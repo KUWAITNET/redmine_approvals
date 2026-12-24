@@ -44,8 +44,12 @@ module ApprovalsTestHelper
       when '/api/v4/users/me' then { 'id' => 'bot' }
       when '/api/v4/channels/direct' then { 'id' => "dm-#{body.last}" }
       when '/api/v4/posts'
+        @mm_post = body
         dms << [body[:channel_id].delete_prefix('dm-mm-'), body[:message]]
         { 'id' => 'post' }
+      when '/api/v4/actions/dialogs/open'
+        @mm_dialog = body
+        {}
       else raise "unexpected #{verb} #{path}"
       end
     end

@@ -83,21 +83,25 @@ module Approvals
       end
 
       # Queues one DM. Nothing is queued while there is no token. Never raises.
-      def deliver(user, text)
+      def deliver(user, text, row_id = nil)
         return unless enabled?
 
-        ApprovalsMattermostJob.perform_later(user.id, text)
+        if row_id && MattermostActions.callback
+          ApprovalsMattermostJob.perform_later(user.id, text, row_id)
+        else
+          ApprovalsMattermostJob.perform_later(user.id, text)
+        end
       rescue StandardError => e
         log "not queued (#{e.class})"
       end
 
       # Runs in the job: finds the person, opens the bot's DM channel with them and posts. A failure
       # is logged without the token or the email, and never raised.
-      def post_dm(user_id, text)
+      def post_dm(user_id, text, row_id = nil)
         secret = token
         return if secret.empty?
 
-        target = mattermost_id(User.find_by(id: user_id), secret)
+        target = mattermost_id(User.find_by(id: user_id), secret, fresh: row_id.present?)
         return log("no mattermost user for user #{user_id}") unless target
 
         channel = begin
@@ -106,7 +110,14 @@ module Approvals
           Rails.cache.delete(user_key(User.find_by(id: user_id))) # the cached account may be gone: look it up again next time
           raise
         end
-        call(:post, '/api/v4/posts', { channel_id: channel, message: text }, secret, 'post')
+        body = { channel_id: channel, message: text }
+        if row_id
+          row = ApprovalApprover.find_by(id: row_id, user_id: user_id)
+          return unless row&.actionable_by?(row.user)
+
+          body[:props] = MattermostActions.buttons(row, target, channel) if MattermostActions.callback
+        end
+        call(:post, '/api/v4/posts', body, secret, 'post')
       rescue HttpError => e
         log "#{e.step} http #{e.code}"
       rescue StandardError => e
@@ -115,14 +126,33 @@ module Approvals
         log "delivery failed (#{e.class}: #{message})"
       end
 
+      def matches_account?(user, target)
+        secret = token
+        secret.present? && mattermost_id(user, secret, fresh: true) == target
+      rescue StandardError => e
+        log "account check failed (#{e.class})"
+        false
+      end
+
+      def open_dialog(dialog)
+        secret = token
+        return false if secret.empty?
+
+        call(:post, '/api/v4/actions/dialogs/open', dialog, secret, 'dialog')
+        true
+      rescue StandardError => e
+        log "dialog failed (#{e.class})"
+        false
+      end
+
       private
 
       # The Mattermost user with the same email; nil when there is none (404). Cached for a day.
-      def mattermost_id(user, secret)
+      def mattermost_id(user, secret, fresh: false)
         email = user&.mail.to_s.strip.downcase
         return nil if email.empty?
 
-        Rails.cache.fetch(user_key(user), expires_in: 1.day, skip_nil: true) do
+        Rails.cache.fetch(user_key(user), expires_in: 1.day, skip_nil: true, force: fresh) do
           call(:get, "/api/v4/users/email/#{ERB::Util.url_encode(email)}", nil, secret, 'user')['id']
         rescue HttpError => e
           raise unless e.code == '404'
@@ -131,7 +161,7 @@ module Approvals
 
       # Cache key for a person's Mattermost id: a hash, so no email ends up in a key or file name.
       def user_key(user)
-        "approvals/mm_user/#{Digest::SHA256.hexdigest(user&.mail.to_s.strip.downcase)[0, 32]}"
+        "approvals/mm_user/#{Digest::SHA256.hexdigest("#{url}/#{user&.mail.to_s.strip.downcase}")[0, 32]}"
       end
 
       # The bot's own user id. Cached per token, so a new bot is picked up as soon as the file changes.

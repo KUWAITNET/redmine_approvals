@@ -5,7 +5,7 @@ module Approvals
   # notification must not undo or block the approval itself. The actor is never told.
   module Notifier
     HEADLINES = {
-      requested: :mail_approvals_needed, approved_step: :mail_approvals_needed, swapped: :mail_approvals_needed,
+      reminder: :mail_approvals_reminder, requested: :mail_approvals_needed, approved_step: :mail_approvals_needed, swapped: :mail_approvals_needed,
       added: :mail_approvals_needed, reordered: :mail_approvals_needed,
       approved: :mail_approvals_approved, rejected: :mail_approvals_rejected,
       removed: :mail_approvals_removed, cancelled: :mail_approvals_cancelled
@@ -19,8 +19,10 @@ module Approvals
       people(event, round, issue, to).uniq.each do |user|
         next if user.id == actor.id || !user.active? || user.mail.blank?
 
+        row = round.waiting_rows.find { |r| r.user_id == user.id } if round.state == 'pending'
+        row.update_column(:last_notice_at, Time.current) if row && event != :reminder
         send_mail(user, round, event, actor)
-        Mattermost.deliver(user, "[#{subject_of(issue)}](#{url_of(issue)}) #{headline(event, issue)}")
+        Mattermost.deliver(user, "[#{subject_of(issue)}](#{url_of(issue)}) #{headline(event, issue)}", row&.id)
       end
     rescue StandardError => e
       Rails.logger.warn "approvals: notify #{event} failed for round #{round&.id}: #{e.class}: #{e.message}"
@@ -45,7 +47,7 @@ module Approvals
              when :requested then round.waiting_on_users
              when :approved_step then round.parallel? ? [] : [round.waiting_on]
              when :reordered then [round.waiting_on]
-             when :swapped, :added, :removed then [to]
+             when :swapped, :added, :removed, :reminder then [to]
              when :cancelled then round.waiting_on_users # their rows stay pending in a cancelled round
              when :approved then [round.requester, issue.assigned_to]
              when :rejected then [round.requester]

@@ -1,6 +1,18 @@
 <% html_title l(:label_approvals) %>
 <h2><%= l(@project ? :label_approvals : :label_approvals_mine) %></h2>
 <% path = @project ? project_approvals_path(@project) : approvals_path %>
+<% unless @project %>
+  <details class="box">
+    <summary><%= l(:label_approval_reminders) %></summary>
+    <%= form_tag approval_reminders_path do %>
+      <%= label_tag :hours, l(:label_approval_frequency) %>
+      <% choices = ApprovalReminder::INTERVALS.map { |hours, key| [l("approval_frequency_#{key}"), hours] } %>
+      <%= select_tag :hours, options_for_select(choices, ApprovalReminder.find_by(user: User.current)&.hours || 0) %>
+      <%= submit_tag l(:button_save) %>
+      <p><%= l(:text_approval_reminders) %></p>
+    <% end %>
+  </details>
+<% end %>
 <% if @views.any? %>
   <p class="approval-views">
     <strong><%= l(:label_approval_saved_views) %></strong>

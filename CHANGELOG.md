@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.2.0 — KUWAITNET
+
+- Add optional Approve and Reject buttons to Mattermost requests and reminders.
+- Choose a personal reminder interval from hourly to weekly in My approvals. Reminders are off by default.
+- Run the plugin migration and schedule `approvals:reminders` to deliver reminders. To enable Mattermost decisions, configure an HTTPS Redmine address reachable from Mattermost and select **Allow decisions in Mattermost** in the plugin settings.
+
 ## 2.1.0 — KUWAITNET
 
 - Request approval on new tickets through Redmine hooks in the standard installation.

@@ -10,4 +10,10 @@
     <%= text_field_tag 'settings[mattermost_token_file]', @settings['mattermost_token_file'], size: 50, placeholder: '/etc/redmine/mattermost-bot-token' %>
     <em class="info"><%= l(:text_approvals_mattermost_token_file) %></em>
   </p>
+  <p>
+    <%= label_tag 'settings_mattermost_actions', l(:field_approval_mm_actions) %>
+    <%= hidden_field_tag 'settings[mattermost_actions]', '0', id: nil %>
+    <%= check_box_tag 'settings[mattermost_actions]', '1', @settings['mattermost_actions'] == '1' %>
+    <em class="info"><%= l(:text_approval_mm_actions) %></em>
+  </p>
 </fieldset>

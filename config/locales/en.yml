@@ -1,4 +1,22 @@
 en:
+  label_approval_reminders: Approval reminders
+  label_approval_frequency: Remind me
+  approval_frequency_off: "Off"
+  approval_frequency_hourly: Every hour
+  approval_frequency_two_hours: Every 2 hours
+  approval_frequency_four_hours: Every 4 hours
+  approval_frequency_six_hours: Every 6 hours
+  approval_frequency_eight_hours: Every 8 hours
+  approval_frequency_twelve_hours: Every 12 hours
+  approval_frequency_daily: Daily
+  approval_frequency_two_days: Every 2 days
+  approval_frequency_three_days: Every 3 days
+  approval_frequency_weekly: Weekly
+  text_approval_reminders: "Applies across projects while it’s your turn. Reminders use email and Mattermost when configured. Your administrator must schedule the reminder task."
+  mail_approvals_reminder: "Reminder — approval needed for %{subject}"
+  field_approval_mm_actions: Allow decisions in Mattermost
+  text_approval_mm_actions: "Requires an HTTPS Redmine address reachable from Mattermost. Only enable for a trusted Mattermost server."
+  error_approval_mm_invalid: "This action is unavailable. Open the ticket in Redmine to check its status."
   label_approval_activity: Recent approval activity
   label_approval_columns: Columns and sorting
   label_approval_save_view: Save view
