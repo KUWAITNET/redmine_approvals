@@ -6,7 +6,7 @@ Redmine::Plugin.register :approvals do
   url 'https://github.com/KUWAITNET/redmine_approvals'
   author_url 'https://kuwaitnet.com'
   description 'Ticket approvals: inline approve/reject, status locks, notifications.'
-  version '2.2.0'
+  version '2.2.1'
   requires_redmine version_or_higher: '6.1.0'
   settings default: { 'mattermost_url' => '', 'mattermost_token_file' => '' }, partial: 'settings/approvals'
 
@@ -25,9 +25,10 @@ end
 require_relative 'lib/approvals/journal_writer'
 require_relative 'lib/approvals/policies/status_policy'
 require_relative 'lib/approvals/integrations/issue_validator'
-Rails.application.config.filter_parameters.concat([:approval_token, :submission, /\Astate\z/])
+Rails.application.config.filter_parameters.concat([:mattermost_token_file, :approval_token, :submission, /\Astate\z/])
 require_relative 'lib/approvals/mattermost_actions'
 require_relative 'lib/approvals/mattermost'
+require_relative 'lib/approvals/mattermost_settings'
 require_relative 'lib/approvals/notifier'
 require_relative 'lib/approvals/flow'
 require_relative 'lib/approvals/new_request' unless Approvals::FORM
@@ -49,6 +50,7 @@ Redmine::MenuManager.map :project_menu do |menu|
 end
 
 Rails.application.config.after_initialize do
+  SettingsController.include Approvals::MattermostSettings
   unless Issue.reflect_on_association(:approval_rounds)
     Issue.has_many :approval_rounds, dependent: :destroy
   end

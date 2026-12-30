@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.2.1 — KUWAITNET
+
+- Reject Mattermost bot tokens pasted into **Token file path** in the browser and on the server. Rejected submissions leave existing settings unchanged.
+- Filter the field from Rails request parameter logs and hide previously saved tokens on the settings page.
+- If you previously pasted a token, revoke it in Mattermost, put its replacement in a file readable by Redmine and save the file path in Approvals settings.
+
 ## 2.2.0 — KUWAITNET
 
 - Add optional Approve and Reject buttons to Mattermost requests and reminders.

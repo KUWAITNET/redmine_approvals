@@ -285,6 +285,32 @@ class ApprovalNotifyTest < Redmine::IntegrationTest
     assert_equal %w[dlopper@somenet.foo], @posts.map(&:first)
   end
 
+  def test_pasted_bot_token_is_filtered_and_rejected_without_changing_settings
+    log_user('admin', 'admin')
+    original = Setting.plugin_approvals.to_h.dup
+    post '/settings/plugin/approvals',
+         params: { settings: { mattermost_url: '', mattermost_token_file: " #{MM_TOKEN} " } }
+
+    assert_not_includes request.filtered_parameters.to_s, MM_TOKEN
+    assert_redirected_to '/settings/plugin/approvals'
+    follow_redirect!
+    assert_response :success
+    assert_equal original, Setting.plugin_approvals.to_h
+    assert_select '#flash_error', text: I18n.t(:error_approvals_token_file)
+    assert_not_includes response.body, MM_TOKEN
+  end
+
+  def test_a_previously_pasted_token_is_hidden_and_can_be_cleared
+    mattermost_settings(token_file: MM_TOKEN)
+    log_user('admin', 'admin')
+    get '/settings/plugin/approvals'
+    assert_not_includes response.body, MM_TOKEN
+    assert_select 'strong.error', text: I18n.t(:error_approvals_stored_token)
+
+    post '/settings/plugin/approvals', params: { settings: { mattermost_token_file: '' } }
+    assert_equal '', Setting.plugin_approvals['mattermost_token_file']
+  end
+
   def test_only_admins_see_the_plugin_settings
     log_user('jsmith', 'jsmith')
     get '/settings/plugin/approvals'

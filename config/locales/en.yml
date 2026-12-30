@@ -58,8 +58,10 @@ en:
   label_approvals_mattermost: Mattermost direct messages
   field_approvals_mattermost_url: Mattermost address
   text_approvals_mattermost_url: "The server the bot is on, for example https://mattermost.example.com. Must be https. Empty: no direct messages (email still goes out)."
-  field_approvals_mattermost_token_file: Token file
-  text_approvals_mattermost_token_file: "Full path of a file on this server that holds only the bot access token, readable by the user Redmine runs as. The token is never stored in the database. Empty or missing file: no direct messages."
+  field_approvals_mattermost_token_file: Token file path
+  text_approvals_mattermost_token_file: "Enter the full path to a file Redmine can read on this server. Never paste the bot token here. Leave blank to disable direct messages."
+  error_approvals_token_file: "Enter the server file path or leave it blank. Keep the bot token in the file."
+  error_approvals_stored_token: "This setting appears to contain a bot token. Revoke it in Mattermost, put the replacement in a file and save the file path here."
   label_approvals_send: Request approval
   label_approvals_add: "+ add"
   label_approvals_remove: Remove

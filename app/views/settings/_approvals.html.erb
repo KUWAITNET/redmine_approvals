@@ -7,7 +7,14 @@
   </p>
   <p>
     <%= label_tag 'settings_mattermost_token_file', l(:field_approvals_mattermost_token_file) %>
-    <%= text_field_tag 'settings[mattermost_token_file]', @settings['mattermost_token_file'], size: 50, placeholder: '/etc/redmine/mattermost-bot-token' %>
+    <% path = @settings['mattermost_token_file'].to_s %>
+    <% if Approvals::Mattermost::TOKEN.match?(path.strip) %>
+      <strong class="error"><%= l(:error_approvals_stored_token) %></strong>
+      <% path = '' %>
+    <% end %>
+    <%= text_field_tag 'settings[mattermost_token_file]', path, size: 50, autocomplete: 'off',
+                       pattern: '(?!\s*[a-z0-9]{26}\s*$).*', title: l(:error_approvals_token_file),
+                       placeholder: '/etc/redmine/mattermost-bot-token' %>
     <em class="info"><%= l(:text_approvals_mattermost_token_file) %></em>
   </p>
   <p>

@@ -150,16 +150,16 @@ Needs Redmine 6.1 or newer. No extra gems.
 1. Put the plugin in `plugins/approvals` in the Redmine directory (the folder name must be `approvals`), owned by the user Redmine runs as:
 
        cd /path/to/redmine/plugins
-       git clone --branch v2.2.0 https://github.com/KUWAITNET/redmine_approvals.git approvals
+       git clone --branch v2.2.1 https://github.com/KUWAITNET/redmine_approvals.git approvals
 
-   For an existing installation, fetch tags and check out `v2.2.0` before migrating.
+   For an existing installation, fetch tags and check out `v2.2.1` before migrating.
 
 2. Create the tables (as that user, in the Redmine directory):
 
        RAILS_ENV=production bundle exec rake redmine:plugins:migrate NAME=approvals
 
 3. Restart Redmine. The plugin's assets are built at the first start, which takes a few seconds longer.
-4. Check Administration > Plugins lists "Approvals 2.2.0".
+4. Check Administration > Plugins lists "Approvals 2.2.1".
 
 Nothing changes for users until the module is enabled on a project.
 
@@ -174,13 +174,19 @@ Nothing changes for users until the module is enabled on a project.
           umask 027 && cat > /etc/redmine/mattermost-bot-token     # line 1 the token, line 2 https://mattermost.example.com, then Ctrl-D
           chown root:<redmine group> /etc/redmine/mattermost-bot-token && chmod 640 /etc/redmine/mattermost-bot-token
 
-   3. Administration > Plugins > Approvals > Configure: set "Mattermost address" (the same address as in the file) and "Token file" (the path above). No restart needed.
+   3. Administration > Plugins > Approvals > Configure: set "Mattermost address" (the same address as in the file) and "Token file path" (the path above). No restart needed.
    4. Make sure every Redmine user has the same email in Mattermost.
    5. Optional: set Redmine’s host name and protocol to its public HTTPS address. Allow your trusted Mattermost server to POST JSON to `/approvals/mattermost` under that address. Enable **Allow decisions in Mattermost** on the plugin settings page. Leave this off for notification-only DMs. Protect callback bodies from access logs and only use a trusted Mattermost server.
    6. New requests and reminders for the current approver include **Approve** and **Reject**. Approval keeps the existing order and assignee. Rejection opens a required reason dialog. Both record the decision in Redmine as that approver. Buttons expire after seven days and the dialog after ten minutes. Old buttons cannot decide another round. Use the ticket link for more options or expired actions.
 3. **Roles.** Administration > Roles and permissions, section "Approvals": give `view_approvals` wherever "View issues" is on, `request_approvals` to people who raise tickets, `manage_approvals` to project managers (see Permissions). Roles get none of these automatically.
 4. **Projects.** Per project: Settings > Modules, tick "Approvals"; then open **Approval settings** in the project menu: default approvers, locked statuses, optional status on full approval, approval order (see Rules). Subprojects use the nearest ancestor's settings unless they have their own.
 5. **Try it.** On a ticket, "Ask for approval" (under the ticket details), pick yourself and one colleague; check the colleague gets the email and DM, approves, and the ticket history shows both steps. If no DM arrives, look for `approvals: mattermost` in `log/production.log`.
+
+### If saving Mattermost settings returns 422
+
+Enter only the server path in **Token file path**. The form rejects a 26-character Mattermost token in this field. If you pasted a bot token into the form, revoke it and put its replacement in the file. Redmine saves the form fields as plugin settings. Saving does not test the bot credentials.
+
+Check the Redmine log for `ActionController::InvalidAuthenticityToken` on `POST /settings/plugin/approvals`. If present, sign in again and reopen the settings page before retrying. If other users also lost their sessions, check whether a deployment changed the [Redmine session secret](https://www.redmine.org/projects/redmine/wiki/RedmineInstall#Step-5-Session-store-secret-generation). All web instances must use the same persistent secret. Regenerating it invalidates existing sessions.
 
 ## Upgrade
 
